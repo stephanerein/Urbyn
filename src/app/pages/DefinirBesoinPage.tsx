@@ -178,10 +178,15 @@ export function DefinirBesoinPage() {
   };
 
   const handleProductSelect = (productId: string) => {
-    if (productId === 'echafaudage' || productId === 'facade' || productId === 'mat') {
+    // L'habillage d'échafaudage a sa page de présentation, puis le choix des services
+    if (productId === 'echafaudage') {
+      navigate('/habillage-urbain/echafaudages');
+      return;
+    }
+
+    if (productId === 'facade' || productId === 'mat') {
       const libelle =
-        productId === 'echafaudage' ? "L'habillage d'échafaudage"
-        : productId === 'facade' ? "L'habillage de façade"
+        productId === 'facade' ? "L'habillage de façade"
         : 'Le mât';
       toast.info("Service bientôt disponible", {
         description: `${libelle} est un service sur mesure. Contactez notre bureau d'étude via le chat pour plus d'informations.`

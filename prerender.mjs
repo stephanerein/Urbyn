@@ -30,6 +30,7 @@ const ROUTES = [
   '/habillage-urbain/totems/sign-iz/location',
   '/habillage-urbain/totems/caisson-bois/format',
   '/habillage-urbain/totems/caisson-bois-120/location',
+  '/habillage-urbain/echafaudages',
   '/habillage-urbain/palissades',
   '/habillage-urbain/massifs-beton',
   '/bureau-d-etudes',

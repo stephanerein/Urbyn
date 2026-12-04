@@ -17,6 +17,8 @@ Disallow: /habillage-urbain/totems/resultats
 Disallow: /habillage-urbain/totems/conformite/resultats
 Disallow: /habillage-urbain/massifs-beton/resultats
 Disallow: /habillage-urbain/palissades/resultats
+Disallow: /habillage-urbain/echafaudages/services
+Disallow: /habillage-urbain/echafaudages/description
 Disallow: /bureau-d-etudes/resultats
 
 # Étapes intermédiaires du configurateur et du parcours patio (la page /configurateur reste indexable)

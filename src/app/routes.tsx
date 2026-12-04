@@ -9,6 +9,9 @@ import { PatioConfigPage } from './pages/ombrage/PatioConfigPage';
 import { PatioCalibragePage } from './pages/ombrage/PatioCalibragePage';
 import { PatioChiffragePage } from './pages/ombrage/PatioChiffragePage';
 import { PatioCoordonneesPage } from './pages/ombrage/PatioCoordonneesPage';
+import { EchafaudagePresentationPage } from './pages/echafaudage/EchafaudagePresentationPage';
+import { EchafaudageServicesPage } from './pages/echafaudage/EchafaudageServicesPage';
+import { EchafaudageDescriptionPage } from './pages/echafaudage/EchafaudageDescriptionPage';
 import { DefinirBesoinPage } from './pages/DefinirBesoinPage';
 import { ServicesAdditionnelsPage } from './pages/ServicesAdditionnelsPage';
 import { ServicesSpecifiquesPage } from './pages/ServicesSpecifiquesPage';
@@ -124,6 +127,11 @@ export function AppRoutes() {
       <Route path="/configurateur/:product/services-additionnels" element={<ServicesAdditionnelsPage />} />
       <Route path="/configurateur/:product/services-specifiques" element={<ServicesSpecifiquesPage />} />
       <Route path="/configurateur/:product/choix-service" element={<SelectServicePage />} />
+
+      {/* Échafaudage */}
+      <Route path="/habillage-urbain/echafaudages" element={<EchafaudagePresentationPage />} />
+      <Route path="/habillage-urbain/echafaudages/services" element={<EchafaudageServicesPage />} />
+      <Route path="/habillage-urbain/echafaudages/description" element={<EchafaudageDescriptionPage />} />
 
       {/* Palissade Routes */}
       <Route path="/habillage-urbain/palissades" element={<PalissadeSubTypePage />} />

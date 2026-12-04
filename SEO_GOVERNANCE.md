@@ -123,6 +123,7 @@ Ce document est la checklist obligatoire à consulter avant tout déploiement.
 | Totem Sign-IZ acquisition | `/habillage-urbain/totems/sign-iz/acquisition` | Totem Sign-IZ — Acquisition | Product, Breadcrumb |
 | Totem Sign-IZ location | `/habillage-urbain/totems/sign-iz/location` | Totem Sign-IZ — Location | Product, Breadcrumb |
 | Totem Caisson Bois 120 location | `/habillage-urbain/totems/caisson-bois-120/location` | Totem Caisson Bois 120 — Location | Product, Breadcrumb |
+| Habillage d'échafaudage | `/habillage-urbain/echafaudages` | Habillage d'échafaudage : bâche imprimée, pleine ou microperforée | Breadcrumb, Service |
 | Palissade | `/habillage-urbain/palissades` | Palissade de chantier — Configuration | Breadcrumb |
 | Massif béton | `/habillage-urbain/massifs-beton` | Massif béton — Sélection | Breadcrumb |
 | BET | `/bureau-d-etudes` | Bureau d'études techniques | Breadcrumb |
@@ -146,6 +147,8 @@ Ce document est la checklist obligatoire à consulter avant tout déploiement.
 | `/habillage-urbain/massifs-beton/resultats` | Résultat dynamique de session |
 | `/bureau-d-etudes/resultats` | Résultat dynamique de session |
 | `/habillage-urbain/palissades/resultats` | Résultat dynamique de session |
+| `/habillage-urbain/echafaudages/services` | Choix des services, étape de parcours |
+| `/habillage-urbain/echafaudages/description` | Tracé de l'échafaudage par le client, étape de parcours |
 
 ### Pages non-couvertes (flow intermédiaire, pas nécessaires au référencement)
 
