@@ -10,9 +10,9 @@ import { PlanLineaire } from '../../components/echafaudage/PlanLineaire';
 import { PansExpert } from '../../components/echafaudage/PansExpert';
 import { ChoixReglage, TableTravees } from '../../components/echafaudage/Hauteurs';
 import { ChampNombre } from '../../components/echafaudage/ChampNombre';
-import { Switch } from '../../components/ui/switch';
+import { SurfacesPans } from '../../components/echafaudage/SurfacesPans';
 import { ModeleEchafaudage } from '../../components/echafaudage/ModeleEchafaudage';
-import { lienEnvoi, lireSelection } from '../../lib/echafaudage';
+import { lireSelection } from '../../lib/echafaudage';
 import {
   HAUTEUR_MAX_M,
   HAUTEUR_MIN_M,
@@ -24,12 +24,10 @@ import {
   TRAVEE_MIN_M,
   changerLargeurTravee,
   libelleTravees,
-  changerLongueur,
   ecrireImplantation,
   lineaire,
   lireImplantation,
   metres,
-  resumeImplantation,
   segments,
   type Implantation,
 } from '../../lib/echafaudageModele';
@@ -69,11 +67,10 @@ export function EchafaudageDescriptionPage() {
     return h ? String(h).replace('.', ',') : '';
   });
   const [tentative, setTentative] = useState(false);
-  const [expert, setExpert] = useState(false);
   const coteACote = useEcranLarge();
 
   // Les services se choisissent avant de décrire l'échafaudage.
-  if (selection.pose === null || selection.toile === null) {
+  if (selection.toile === null) {
     return <Navigate to="/habillage-urbain/echafaudages/services" replace />;
   }
 
@@ -99,7 +96,7 @@ export function EchafaudageDescriptionPage() {
   const erreurHauteur =
     implantation.hauteur === null ? `Indiquez une hauteur comprise entre ${HAUTEUR_MIN_M} et ${HAUTEUR_MAX_M} m.` : null;
 
-  const envoyer = () => {
+  const estimer = () => {
     setTentative(true);
     if (erreurLineaire || erreurHauteur) {
       // On amène le client sur ce qui manque : la hauteur est sous le modèle.
@@ -108,12 +105,12 @@ export function EchafaudageDescriptionPage() {
       if (!erreurLineaire) manque?.focus({ preventScroll: true });
       return;
     }
-    window.location.href = lienEnvoi(selection, resumeImplantation(implantation));
+    navigate('/habillage-urbain/echafaudages/chiffrage');
   };
 
-  const boutonEnvoyer = (taille: 'default' | 'lg') => (
-    <Button onClick={envoyer} size={taille} className="bg-black text-white hover:bg-gray-800">
-      Envoyez votre demande
+  const boutonEstimer = (taille: 'default' | 'lg') => (
+    <Button onClick={estimer} size={taille} className="bg-black text-white hover:bg-gray-800">
+      Obtenir mon estimation
       <ArrowRight className="w-4 h-4 ml-2" />
     </Button>
   );
@@ -131,7 +128,7 @@ export function EchafaudageDescriptionPage() {
                 <ArrowLeft className="w-4 h-4 mr-2" />
                 Vos services
               </Button>
-              {boutonEnvoyer('default')}
+              {boutonEstimer('default')}
             </div>
 
             <h1 className="text-3xl md:text-4xl font-bold mb-3 text-black">Décrivez votre échafaudage</h1>
@@ -142,14 +139,8 @@ export function EchafaudageDescriptionPage() {
             {/* Sur grand écran, le plan et le volume se lisent côte à côte */}
             <div className="grid gap-x-6 gap-y-12 lg:grid-cols-2 lg:items-start">
             <div className="min-w-0">
-            <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-              <h2 id="titre-lineaire" className="text-xl font-bold text-black">1. Le linéaire, vu de dessus</h2>
-              <label htmlFor="mode-expert" className="flex cursor-pointer items-center gap-3 text-sm font-bold text-black">
-                Mode expert
-                <Switch id="mode-expert" checked={expert} onCheckedChange={setExpert} />
-              </label>
-            </div>
-            <PlanLineaire implantation={implantation} onChange={appliquer} expert={expert} coteACote={coteACote} />
+            <h2 id="titre-lineaire" className="text-xl font-bold text-black mb-4">1. Le linéaire, vu de dessus</h2>
+            <PlanLineaire implantation={implantation} onChange={appliquer} coteACote={coteACote} />
 
             {/* Les réglages du linéaire, sous le plan qu'ils décrivent */}
             <div className={PANNEAU}>
@@ -179,39 +170,20 @@ export function EchafaudageDescriptionPage() {
               )}
 
               {/* Description des pans et options associées : repliées, le « + » les affiche */}
-              {(expert || liste.length > 0) && (
-                <details className="group mt-3 border-t border-slate-200 pt-3">
-                  <summary className="flex cursor-pointer list-none items-center gap-2 text-sm font-medium text-black [&::-webkit-details-marker]:hidden">
-                    <Plus className="h-4 w-4 group-open:hidden" aria-hidden="true" />
-                    <Minus className="hidden h-4 w-4 group-open:block" aria-hidden="true" />
-                    {expert ? 'Détail des pans et options' : 'Détail des pans'}
-                  </summary>
-                  {expert ? (
-                    <PansExpert implantation={implantation} onChange={appliquer} />
-                  ) : (
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-4">
-                      {liste.map((s, i) => (
-                        <ChampNombre
-                          key={i}
-                          id={`pan-${i}`}
-                          libelle={`Pan ${i + 1} (m)`}
-                          valeur={Number(s.longueur.toFixed(2))}
-                          min={0.5}
-                          max={LINEAIRE_MAX_M}
-                          onValider={(v) => appliquer({ ...implantation, points: changerLongueur(implantation.points, s.i, v) })}
-                        />
-                      ))}
-                    </div>
-                  )}
-                </details>
-              )}
+              <details className="group mt-3 border-t border-slate-200 pt-3">
+                <summary className="flex cursor-pointer list-none items-center gap-2 text-sm font-medium text-black [&::-webkit-details-marker]:hidden">
+                  <Plus className="h-4 w-4 group-open:hidden" aria-hidden="true" />
+                  <Minus className="hidden h-4 w-4 group-open:block" aria-hidden="true" />
+                  Détail des pans et options
+                </summary>
+                <PansExpert implantation={implantation} onChange={appliquer} />
+              </details>
             </div>
-            {expert && (
-              <p className="text-sm text-gray-600 mt-3 max-w-[80ch]">
-                Tracez n'importe quelle forme : angles libres au pas de 10 cm, décrochés, pans coupés, façades
-                arrondies, ou saisie pan par pan à partir de vos relevés.
-              </p>
-            )}
+            <p className="text-sm text-gray-600 mt-3 max-w-[80ch]">
+              Tracez n'importe quelle forme : décrochés, pans coupés, ou saisie pan par pan à partir de vos
+              relevés. Les points se calent tous les 50 cm ; décochez « Aligner sur la grille » pour
+              travailler à 10 cm près.
+            </p>
             {tentative && erreurLineaire && (
               <p role="alert" className="text-sm text-red-700 mt-3">{erreurLineaire}</p>
             )}
@@ -281,6 +253,14 @@ export function EchafaudageDescriptionPage() {
               {implantation.reglageBas === 'travee' && implantation.hauteur !== null && liste.length > 0 && (
                 <TableTravees face="bas" implantation={implantation} onChange={appliquer} />
               )}
+              {liste.length > 0 &&
+                (implantation.hauteur !== null ? (
+                  <SurfacesPans implantation={implantation} />
+                ) : (
+                  <p className="mt-3 border-t border-slate-200 pt-3 text-xs text-gray-500">
+                    Les surfaces par pan s'affichent dès que la hauteur est saisie.
+                  </p>
+                ))}
             </div>
             </div>
             </div>
@@ -288,10 +268,9 @@ export function EchafaudageDescriptionPage() {
             <div>
             <div className="mt-12 flex flex-wrap items-center justify-between gap-4 border-t border-slate-200 pt-8">
               <p className="text-sm text-gray-600 max-w-[55ch]">
-                Votre messagerie s'ouvre avec un message prérempli à destination d'Atelier Urbanize, reprenant vos
-                services et ces dimensions : relisez-le, ajoutez vos coordonnées et envoyez-le.
+                Étape suivante : l'estimation, établie d'après vos services et ces dimensions.
               </p>
-              {boutonEnvoyer('lg')}
+              {boutonEstimer('lg')}
             </div>
 
             <p className="text-xs text-gray-500 mt-8 max-w-[90ch]">

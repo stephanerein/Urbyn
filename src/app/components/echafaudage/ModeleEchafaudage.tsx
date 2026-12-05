@@ -26,6 +26,7 @@ import {
   type PointPlan,
 } from '../../lib/echafaudageModele';
 import { HAUTEUR_COTE_A_COTE_PX } from './PlanLineaire';
+import { EncartOptions } from './EncartOptions';
 
 // Modèle en volume de l'échafaudage, recalculé à chaque modification du linéaire
 // ou des hauteurs. Projection orthographique dessinée en SVG. L'échafaudage pivote
@@ -340,19 +341,12 @@ export function ModeleEchafaudage({
       {rendu ? (
         <>
           <div className="relative">
-            <div className="absolute right-3 top-3 z-10 flex flex-col gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-black">
-              {(
-                [
-                  ['Afficher la toile', avecToile, setAvecToile],
-                  ['Afficher les pans', avecPans, setAvecPans],
-                ] as const
-              ).map(([libelle, coche, cocher]) => (
-                <label key={libelle} className="flex cursor-pointer items-center gap-2 text-xs font-normal">
-                  <input type="checkbox" className="h-3.5 w-3.5 accent-black" checked={coche} onChange={(e) => cocher(e.target.checked)} />
-                  {libelle}
-                </label>
-              ))}
-            </div>
+            <EncartOptions
+              options={[
+                ['Afficher la toile', avecToile, setAvecToile],
+                ['Afficher les pans', avecPans, setAvecPans],
+              ]}
+            />
             {/* Indicateur de surface, mis à jour à chaque réglage, comme le métrage sur le plan */}
             <div className="pointer-events-none absolute left-3 top-3 z-10 rounded-md bg-black px-2.5 py-1.5 text-white shadow-md" aria-live="polite">
               <span className="block text-[10px] font-normal uppercase tracking-wide text-gray-300">Surface de toile</span>

@@ -192,7 +192,7 @@ export function EchafaudagePresentationPage() {
               <div className="max-w-[55ch]">
                 <h2 className="text-xl font-bold text-black">Composez votre habillage</h2>
                 <p className="text-sm text-gray-600 mt-1">
-                  Mise en place (repérage, contraintes d'intervention, protocole de prêt, calepinage), demande d'enseigne temporaire, mode de pose et type de toile : indiquez ce dont vous avez besoin.
+                  Mise en place (repérage, contraintes d'intervention, protocole de prêt, calepinage), demande d'enseigne temporaire et type de toile : indiquez ce dont vous avez besoin, les deux modes de pose vous seront chiffrés.
                 </p>
               </div>
               <Button onClick={continuer} className="bg-black text-white hover:bg-gray-800" size="lg">

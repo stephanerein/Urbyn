@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Maximize2, Minus, Plus, Redo2, RotateCw, Trash2, Undo2, X } from 'lucide-react';
 import { Button } from '../ui/button';
 import { ChampNombre } from './ChampNombre';
+import { EncartOptions } from './EncartOptions';
 import {
   FORMES,
   PAS_EXPERT_M,
@@ -26,8 +27,8 @@ import {
 // - glisser le fond : déplace la vue ;
 // - glisser un angle : le déplace ; glisser un côté : le décale ;
 // - clic sur un côté : le sélectionne, pour le supprimer.
-// Le plan reste épuré : ni cotes ni points, et rien n'apparaît au survol. Le
-// mode expert les affiche, pour travailler au centimètre.
+// Cotes, points et « + » sont toujours affichés, pour travailler au centimètre ;
+// rien n'apparaît au survol.
 
 /** Proportion hauteur / largeur du plan : un bandeau, un peu plus haut sur téléphone. */
 const RATIO_LARGE = 0.4;
@@ -40,6 +41,8 @@ export const HAUTEUR_COTE_A_COTE_PX = 320;
 const VUE_MIN_M = 8;
 const VUE_MAX_M = 400;
 const SEUIL_GLISSE_PX = 6;
+/** Part haute du plan laissée au métrage et aux options quand on cadre la forme. */
+const BANDE_HAUTE = 0.2;
 
 interface Vue {
   x: number;
@@ -69,8 +72,11 @@ const rectangle = (points: PointPlan[]) => {
 function cadrer(points: PointPlan[], ratio = RATIO_LARGE): Vue {
   if (points.length === 0) return { x: 0, y: 0, l: 40 };
   const r = rectangle(points);
-  const l = Math.min(VUE_MAX_M, Math.max(20, (r.x1 - r.x0) * 1.35 + 4, ((r.y1 - r.y0) * 1.2 + 3) / ratio));
-  return { x: (r.x0 + r.x1) / 2 - l / 2, y: (r.y0 + r.y1) / 2 - (l * ratio) / 2, l };
+  const l = Math.min(
+    VUE_MAX_M,
+    Math.max(20, (r.x1 - r.x0) * 1.35 + 4, ((r.y1 - r.y0) * 1.2 + 3) / (1 - BANDE_HAUTE) / ratio),
+  );
+  return { x: (r.x0 + r.x1) / 2 - l / 2, y: (r.y0 + r.y1) / 2 - l * ratio * (0.5 + BANDE_HAUTE / 2), l };
 }
 
 const arrondiCm = (v: number) => Number(v.toFixed(2));
@@ -111,29 +117,31 @@ function useHistorique(points: PointPlan[], appliquer: (p: PointPlan[]) => void)
 export function PlanLineaire({
   implantation,
   onChange,
-  expert,
   coteACote,
 }: {
   implantation: Implantation;
   onChange: (suivante: Implantation) => void;
-  /** Mode expert : angles libres, pas fin, cotes et points affichés. */
-  expert: boolean;
   /** Plan placé à côté du modèle : il en prend la hauteur. */
   coteACote: boolean;
 }) {
   const { points } = implantation;
   const poser = (suivants: PointPlan[]) => onChange({ ...implantation, points: suivants });
   const svg = useRef<SVGSVGElement>(null);
-  const [alignement, setAlignement] = useState(!expert);
-  useEffect(() => setAlignement(!expert), [expert]);
-  const pas = expert ? PAS_EXPERT_M : PAS_GRILLE_M;
+  /** Angles libres par défaut ; l'alignement se coche dans l'encart du plan. */
+  const [alignement, setAlignement] = useState(false);
+  /** Aimantation des points sur la grille de 50 cm, décochable dans l'encart du plan. */
+  const [surGrille, setSurGrille] = useState(true);
   const [choisi, setChoisi] = useState<number | null>(null);
-  const point = expert && choisi !== null ? points[choisi] : undefined;
+  const point = choisi !== null ? points[choisi] : undefined;
   /** Segment sélectionné, désigné par le rang de son point de départ. */
   const [segment, setSegment] = useState<number | null>(null);
   const historique = useHistorique(points, poser);
 
   const [vue, setVue] = useState<Vue>(() => (points.length ? cadrer(points) : { x: 0, y: 0, l: 40 }));
+  /** Écartement des lignes dessinées : très dézoomé, 50 cm se confondraient en aplat. */
+  const maille = vue.l <= 80 ? PAS_GRILLE_M : 5;
+  /** Pas des points posés ou déplacés. */
+  const pas = surGrille ? PAS_GRILLE_M : PAS_EXPERT_M;
 
   // Largeur du plan à l'écran : sur téléphone, cotes et points restent lisibles.
   const [pixels, setPixels] = useState(1000);
@@ -243,8 +251,10 @@ export function PlanLineaire({
       return;
     }
     const ici = position(e);
-    const dx = arrondiGrille(ici.x - geste.depart.x, pas);
-    const dy = arrondiGrille(ici.y - geste.depart.y, pas);
+    // Sur la grille, c'est le premier point du côté qui rejoint un croisement : la longueur est conservée.
+    const repere = surGrille ? geste.points[geste.index] : { x: 0, y: 0 };
+    const dx = arrondiGrille(repere.x + ici.x - geste.depart.x, pas) - repere.x;
+    const dy = arrondiGrille(repere.y + ici.y - geste.depart.y, pas) - repere.y;
     poser(
       geste.points.map((p, k) =>
         k === geste.index || k === geste.index + 1 ? { ...p, x: arrondiCm(p.x + dx), y: arrondiCm(p.y + dy) } : p,
@@ -256,9 +266,13 @@ export function PlanLineaire({
     const geste = glisse.current;
     glisse.current = null;
     if (!geste || geste.bouge) return;
-    if (geste.type === 'pan') setSegment(geste.index);
-    // Clic sur le fond : il désélectionne, sinon il prolonge le tracé.
+    if (geste.type === 'pan') {
+      setSegment(geste.index);
+      setChoisi(null);
+    }
+    // Clic sur le fond : il désélectionne un côté, sinon il prolonge le tracé.
     else if (geste.type === 'vue') {
+      setChoisi(null);
       if (segment !== null) setSegment(null);
       else ajouter(position(e));
     }
@@ -269,10 +283,10 @@ export function PlanLineaire({
   const futurPoint = (brut: PointPlan): PointPlan | null => {
     if (points.length >= POINTS_MAX) return null;
     const precedent = points[points.length - 1];
+    const vise = precedent && alignement ? aligner(precedent, brut, pas) : brut;
+    // En diagonale, l'alignement ne tombe sur la grille que si on l'y ramène.
     const p =
-      precedent && alignement
-        ? aligner(precedent, brut, pas)
-        : { x: arrondiGrille(brut.x, pas), y: arrondiGrille(brut.y, pas) };
+      precedent && alignement && !surGrille ? vise : { x: arrondiGrille(vise.x, pas), y: arrondiGrille(vise.y, pas) };
     return precedent && distance(precedent, p) < pas ? null : p;
   };
 
@@ -283,14 +297,14 @@ export function PlanLineaire({
 
   const total = lineaire(implantation);
 
-  const deplacer = (i: number, p: PointPlan) =>
-    poser(points.map((q, k) => (k === i ? { ...q, x: arrondiGrille(p.x, pas), y: arrondiGrille(p.y, pas) } : q)));
+  const deplacer = (i: number, p: PointPlan, grille = pas) =>
+    poser(points.map((q, k) => (k === i ? { ...q, x: arrondiGrille(p.x, grille), y: arrondiGrille(p.y, grille) } : q)));
 
   /** Insère un point au milieu d'un pan, pour dessiner un décroché ou un pan coupé. */
   const inserer = (a: PointPlan, b: PointPlan) => {
     if (points.length >= POINTS_MAX) return;
     const i = points.indexOf(a);
-    const milieu = { x: arrondiGrille((a.x + b.x) / 2, pas), y: arrondiGrille((a.y + b.y) / 2, pas), h: a.h, b: a.b, t: a.t };
+    const milieu = { x: arrondiGrille((a.x + b.x) / 2, PAS_EXPERT_M), y: arrondiGrille((a.y + b.y) / 2, PAS_EXPERT_M), h: a.h, b: a.b, t: a.t };
     // Le pan est coupé en deux : ses travées changent, sa hauteur est conservée.
     poser([...points.slice(0, i), { ...a, travees: undefined, basTravees: undefined, sommetTravees: undefined }, milieu, ...points.slice(i + 1)]);
     setChoisi(i + 1);
@@ -337,11 +351,8 @@ export function PlanLineaire({
   const interieure = fileInterieure(implantation);
   const trace = liste.map((s) => `M${s.a.x} ${s.a.y}L${s.b.x} ${s.b.y}`).join('');
   const segmentChoisi = liste.find((s) => s.i === segment);
-  /** Un point qui ne porte encore aucun segment doit rester visible. */
-  const seul = (i: number) => !liste.some((s) => s.i === i || s.i === i - 1);
 
-  // Grille : pas adapté au zoom.
-  const maille = vue.l <= 80 ? 1 : 5;
+  // Grille dessinée, avec un trait plus soutenu tous les 5 m.
   const lignes = (debut: number, etendue: number) =>
     Array.from({ length: Math.floor(etendue / maille) + 2 }, (_, i) => Math.floor(debut / maille) * maille + i * maille);
 
@@ -412,6 +423,12 @@ export function PlanLineaire({
           <span className="block text-[10px] font-normal uppercase tracking-wide text-gray-300">Métrage linéaire</span>
           <span className="block text-sm font-medium leading-tight">{metres(Number(total.toFixed(2)))}</span>
         </div>
+        <EncartOptions
+          options={[
+            ['Aligner à 45° et 90°', alignement, setAlignement],
+            ['Aligner sur la grille', surGrille, setSurGrille],
+          ]}
+        />
       <svg
         ref={svg}
         viewBox={`${vue.x} ${vue.y} ${vue.l} ${hauteur}`}
@@ -428,10 +445,10 @@ export function PlanLineaire({
         onPointerCancel={() => (glisse.current = null)}
       >
         {lignes(vue.x, vue.l).map((x) => (
-          <line key={`v${x}`} x1={x} y1={vue.y} x2={x} y2={vue.y + hauteur} stroke={x % (maille * 5) === 0 ? '#cbd5e1' : '#eef2f7'} strokeWidth={0.04 * u} />
+          <line key={`v${x}`} x1={x} y1={vue.y} x2={x} y2={vue.y + hauteur} stroke={x % 5 === 0 ? '#b8c4d4' : '#e2e8f0'} strokeWidth={0.04 * u} />
         ))}
         {lignes(vue.y, hauteur).map((y) => (
-          <line key={`h${y}`} x1={vue.x} y1={y} x2={vue.x + vue.l} y2={y} stroke={y % (maille * 5) === 0 ? '#cbd5e1' : '#eef2f7'} strokeWidth={0.04 * u} />
+          <line key={`h${y}`} x1={vue.x} y1={y} x2={vue.x + vue.l} y2={y} stroke={y % 5 === 0 ? '#b8c4d4' : '#e2e8f0'} strokeWidth={0.04 * u} />
         ))}
 
         {/* Emprise de l'échafaudage (profondeur), côté bâtiment */}
@@ -499,66 +516,67 @@ export function PlanLineaire({
           />
         ))}
 
-        {/* Mode expert : cotes côté rue (omises sur les côtés trop courts) */}
-        {expert &&
-          liste.map((s) => {
-            if (s.longueur < 1.8 * u) return null;
-            const l = s.longueur || 1;
-            const cote = coteBatiment(points);
-            const x = (s.a.x + s.b.x) / 2 - ((s.b.y - s.a.y) / l) * cote * 1.1 * u;
-            const y = (s.a.y + s.b.y) / 2 + ((s.b.x - s.a.x) / l) * cote * 1.1 * u;
-            return (
-              <text
-                key={s.i}
-                x={x}
-                y={y}
-                textAnchor="middle"
-                dominantBaseline="central"
-                fontSize={0.8 * u}
-                fontWeight="500"
-                fill="#0f172a"
-                stroke="#ffffff"
-                strokeWidth={0.28 * u}
-                paintOrder="stroke"
-                pointerEvents="none"
-              >
-                {metres(s.longueur)}
-              </text>
-            );
-          })}
+        {/* Cotes côté rue (omises sur les côtés trop courts) */}
+        {liste.map((s) => {
+          if (s.longueur < 1.8 * u) return null;
+          const l = s.longueur || 1;
+          const cote = coteBatiment(points);
+          const nx = (-(s.b.y - s.a.y) / l) * cote;
+          const ny = ((s.b.x - s.a.x) / l) * cote;
+          // À côté d'un côté plutôt vertical, le texte part du trait pour ne pas couvrir le « + ».
+          const lateral = Math.abs(nx) > 0.5;
+          const ecart = (lateral ? 0.8 : 1.1) * u;
+          return (
+            <text
+              key={s.i}
+              x={(s.a.x + s.b.x) / 2 + nx * ecart}
+              y={(s.a.y + s.b.y) / 2 + ny * ecart}
+              textAnchor={lateral ? (nx > 0 ? 'start' : 'end') : 'middle'}
+              dominantBaseline="central"
+              fontSize={0.8 * u}
+              fontWeight="500"
+              fill="#0f172a"
+              stroke="#ffffff"
+              strokeWidth={0.28 * u}
+              paintOrder="stroke"
+              pointerEvents="none"
+            >
+              {metres(s.longueur)}
+            </text>
+          );
+        })}
 
-        {/* Mode expert : « + » au milieu de chaque côté pour y insérer un point */}
-        {expert &&
-          liste.map((s) => {
-            if (s.longueur < 2 * u) return null;
-            const x = (s.a.x + s.b.x) / 2;
-            const y = (s.a.y + s.b.y) / 2;
-            return (
-              <g
-                key={`plus${s.i}`}
-                tabIndex={0}
-                role="button"
-                aria-label={`Insérer un point au milieu du côté partant du point ${s.i + 1}`}
-                className="cursor-copy focus:outline-none [&:focus-visible>circle]:stroke-pink-500"
-                onPointerDown={(e) => e.stopPropagation()}
-                onPointerUp={(e) => {
-                  e.stopPropagation();
+        {/* « + » au milieu de chaque côté pour y insérer un point */}
+        {liste.map((s) => {
+          if (s.longueur < 2 * u) return null;
+          const x = (s.a.x + s.b.x) / 2;
+          const y = (s.a.y + s.b.y) / 2;
+          return (
+            <g
+              key={`plus${s.i}`}
+              tabIndex={0}
+              role="button"
+              aria-label={`Insérer un point au milieu du côté partant du point ${s.i + 1}`}
+              className="cursor-copy focus:outline-none [&:focus-visible>circle]:stroke-pink-500"
+              onPointerDown={(e) => e.stopPropagation()}
+              onPointerUp={(e) => {
+                e.stopPropagation();
+                inserer(s.a, s.b);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
                   inserer(s.a, s.b);
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    inserer(s.a, s.b);
-                  }
-                }}
-              >
-                <circle cx={x} cy={y} r={0.42 * u} fill="#ffffff" stroke="#db2777" strokeWidth={0.12 * u} />
-                <path d={`M${x - 0.22 * u} ${y}H${x + 0.22 * u}M${x} ${y - 0.22 * u}V${y + 0.22 * u}`} stroke="#db2777" strokeWidth={0.12 * u} />
-              </g>
-            );
-          })}
+                }
+              }}
+            >
+              <circle cx={x} cy={y} r={0.42 * u} fill="#ffffff" stroke="#db2777" strokeWidth={0.12 * u} />
+              <path d={`M${x - 0.22 * u} ${y}H${x + 0.22 * u}M${x} ${y - 0.22 * u}V${y + 0.22 * u}`} stroke="#db2777" strokeWidth={0.12 * u} />
+            </g>
+          );
+        })}
 
-        {/* Angles : saisissables partout, dessinés seulement en mode expert */}
+        {/* Angles */}
         {points.map((p, i) => (
           <g
             key={i}
@@ -574,7 +592,7 @@ export function PlanLineaire({
             }}
             onKeyDown={(e) => {
               setChoisi(i);
-              if (expert && (e.key === 'Delete' || e.key === 'Backspace')) {
+              if (e.key === 'Delete' || e.key === 'Backspace') {
                 e.preventDefault();
                 supprimer(i);
                 return;
@@ -584,16 +602,14 @@ export function PlanLineaire({
             }}
           >
             <circle cx={p.x} cy={p.y} r={0.9 * u} fill="transparent" strokeWidth={0.12 * u} />
-            {(expert || seul(i)) && (
-              <circle
-                cx={p.x}
-                cy={p.y}
-                r={(expert ? 0.38 : 0.45) * u}
-                fill={expert && choisi === i ? '#db2777' : '#0f172a'}
-                stroke="#ffffff"
-                strokeWidth={0.12 * u}
-              />
-            )}
+            <circle
+              cx={p.x}
+              cy={p.y}
+              r={0.38 * u}
+              fill={choisi === i ? '#db2777' : '#0f172a'}
+              stroke="#ffffff"
+              strokeWidth={0.12 * u}
+            />
           </g>
         ))}
 
@@ -617,40 +633,29 @@ export function PlanLineaire({
               <X className="h-4 w-4" />
             </Button>
           </div>
+        ) : point && choisi !== null ? (
+          <div className="flex flex-wrap items-end gap-3">
+            <p className="text-sm font-bold text-black self-center">Point {choisi + 1}</p>
+            <div className="w-36">
+              <ChampNombre id="point-x" libelle="Horizontal (m)" valeur={point.x} min={-1000} max={1000} onValider={(x) => deplacer(choisi, { x, y: point.y }, PAS_EXPERT_M)} />
+            </div>
+            <div className="w-36">
+              <ChampNombre id="point-y" libelle="Vertical (m)" valeur={point.y} min={-1000} max={1000} onValider={(y) => deplacer(choisi, { x: point.x, y }, PAS_EXPERT_M)} />
+            </div>
+            <Button variant="outline" size="sm" onClick={() => supprimer(choisi)}>
+              Supprimer ce point
+            </Button>
+            <Button variant="ghost" size="sm" aria-label="Désélectionner" onClick={() => setChoisi(null)}>
+              <X className="h-4 w-4" />
+            </Button>
+          </div>
         ) : (
           <p className="text-xs text-gray-500">
-            Cliquez pour tracer, un côté pour le supprimer. Glissez pour ajuster ou déplacer le plan. Carreau : {maille}{' '}
-            m ; bande rose : côté bâtiment.
+            Cliquez pour tracer, un point pour le positionner, un côté pour le supprimer ; «&nbsp;+&nbsp;» insère un point.
+            Carreau&nbsp;: {maille < 1 ? '50\u00a0cm' : `${maille}\u00a0m`}&nbsp;; bande rose&nbsp;: côté bâtiment.
           </p>
         )}
       </div>
-
-      {expert && (
-        <div className="mt-3 flex flex-wrap items-end gap-3 rounded-lg bg-slate-50 p-3">
-          {point && choisi !== null ? (
-            <>
-              <p className="text-sm font-bold text-black self-center">Point {choisi + 1}</p>
-              <ChampNombre id="point-x" libelle="Position horizontale (m)" valeur={point.x} min={-1000} max={1000} onValider={(x) => deplacer(choisi, { x, y: point.y })} />
-              <ChampNombre id="point-y" libelle="Position verticale (m)" valeur={point.y} min={-1000} max={1000} onValider={(y) => deplacer(choisi, { x: point.x, y })} />
-              <Button variant="outline" size="sm" onClick={() => supprimer(choisi)}>
-                Supprimer ce point
-              </Button>
-            </>
-          ) : (
-            <p className="text-sm text-gray-600">
-              Touchez un point pour le positionner au centimètre ou le supprimer. Les « + » insèrent un point au
-              milieu d'un pan.
-            </p>
-          )}
-        </div>
-      )}
-
-      {expert && (
-        <label className="flex items-center gap-2 text-sm text-black mt-4">
-          <input type="checkbox" className="h-4 w-4 accent-black" checked={alignement} onChange={(e) => setAlignement(e.target.checked)} />
-          Aligner à 45° et 90°
-        </label>
-      )}
     </div>
   );
 }

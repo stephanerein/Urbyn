@@ -15,8 +15,8 @@ import {
 } from '../../lib/echafaudage';
 
 // Choix des services d'habillage d'échafaudage : la mise en place (obligatoire),
-// la demande d'enseigne temporaire (facultative), le mode de pose de la toile,
-// puis le type de toile, avec son option M1.
+// la demande d'enseigne temporaire (facultative), puis le type de toile, avec son
+// option M1. Le mode de pose ne se choisit pas ici : les deux sont chiffrés.
 
 /** Carte à choix unique (radio) : une seule par groupe. */
 function CarteRadio({
@@ -69,7 +69,7 @@ export function EchafaudageServicesPage() {
     ecrireSelection(suivante);
   };
 
-  const complete = selection.pose !== null && selection.toile !== null;
+  const complete = selection.toile !== null;
 
   const valider = () => {
     setTentative(true);
@@ -101,7 +101,7 @@ export function EchafaudageServicesPage() {
 
             <h1 className="text-3xl md:text-4xl font-bold mb-3 text-black">Vos services d'habillage d'échafaudage</h1>
             <p className="text-lg text-gray-600 mb-10 max-w-[65ch]">
-              Choisissez vos services, le mode de pose et la toile. La mise en place est incluse d'office.
+              Choisissez vos services et la toile. La mise en place est incluse d'office.
             </p>
 
             {/* Prestation initiale, obligatoire */}
@@ -127,30 +127,28 @@ export function EchafaudageServicesPage() {
               </p>
             </CarteChoix>
 
-            <h2 id="titre-pose" className="text-xl font-bold text-black mb-4">
+            <h2 id="titre-pose" className="text-xl font-bold text-black mb-2">
               Pose de la toile
             </h2>
-            <div role="radiogroup" aria-labelledby="titre-pose" className="grid md:grid-cols-2 gap-4">
-              {POSES.map((pose) => (
-                <CarteRadio
-                  key={pose.id}
-                  titre={pose.titre}
-                  choisi={selection.pose === pose.id}
-                  onChoisir={() => appliquer({ ...selection, pose: pose.id })}
-                >
-                  <span className="block text-sm text-gray-600 mt-1">{pose.description}</span>
+            <p className="text-sm text-gray-600 mb-4">
+              Nous vous proposerons deux solutions chiffrées, une pour chaque mode de pose : vous n'avez pas à choisir
+              à ce stade.
+            </p>
+            <ul aria-labelledby="titre-pose" className="grid md:grid-cols-2 gap-4">
+              {POSES.map((pose, i) => (
+                <li key={pose.id} className="rounded-xl bg-slate-50 p-6">
+                  <p className="text-xs font-bold uppercase tracking-wide text-gray-500">Solution {i + 1}</p>
+                  <h3 className="text-lg font-bold text-black mt-1">{pose.titre}</h3>
+                  <p className="text-sm text-gray-600 mt-1">{pose.description}</p>
                   {pose.avertissement && (
-                    <span className="mt-3 flex gap-2 text-sm text-black">
+                    <p className="mt-3 flex gap-2 text-sm text-black">
                       <Info className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
                       {pose.avertissement}
-                    </span>
+                    </p>
                   )}
-                </CarteRadio>
+                </li>
               ))}
-            </div>
-            {tentative && selection.pose === null && (
-              <p role="alert" className="text-sm text-red-700 mt-2">Choisissez un mode de pose.</p>
-            )}
+            </ul>
 
             <h2 id="titre-toile" className="text-xl font-bold text-black mt-10 mb-4">
               Type de toile

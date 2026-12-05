@@ -302,38 +302,6 @@ export function ajouterPan(points: PointPlan[], longueur: number, rotation: numb
   return [...points, auCm(deplace(points[n - 1], longueur, base + rotation))]
 }
 
-/**
- * Arrondit un pan : remplace le segment par un arc de flèche donnée (positive :
- * bombé vers la rue ; négative : creusé vers le bâtiment), approché par des pans.
- * Renvoie null si la flèche est trop grande ou si le tracé deviendrait trop long.
- */
-export function arrondirPan(implantation: Implantation, index: number, fleche: number): PointPlan[] | null {
-  const s = segments(implantation)[index]
-  if (!s || !fleche) return null
-  const corde = s.longueur
-  const f = Math.abs(fleche)
-  if (f > corde * 0.49) return null
-  const bat = versBatiment(s.a, s.b, coteBatiment(implantation.points))
-  const sens = fleche > 0 ? { x: -bat.x, y: -bat.y } : bat
-  const milieu = { x: (s.a.x + s.b.x) / 2, y: (s.a.y + s.b.y) / 2 }
-  const rayon = (corde * corde) / 4 / (2 * f) + f / 2
-  const centre = { x: milieu.x - sens.x * (rayon - f), y: milieu.y - sens.y * (rayon - f) }
-  const debut = Math.atan2(s.a.y - centre.y, s.a.x - centre.x)
-  let ouverture = Math.atan2(s.b.y - centre.y, s.b.x - centre.x) - debut
-  if (ouverture > Math.PI) ouverture -= 2 * Math.PI
-  if (ouverture < -Math.PI) ouverture += 2 * Math.PI
-  const n = Math.min(10, Math.max(3, Math.ceil(Math.abs(ouverture * rayon) / TRAVEE_M)))
-  const arc = Array.from({ length: n - 1 }, (_, k) => {
-    const angle = debut + (ouverture * (k + 1)) / n
-    return { x: centre.x + rayon * Math.cos(angle), y: centre.y + rayon * Math.sin(angle), h: s.a.h, b: s.a.b, t: s.a.t }
-  })
-  const i = implantation.points.indexOf(s.a)
-  // Les travées changent : seule la hauteur du pan est conservée sur l'arc.
-  const depart = { ...s.a, travees: undefined, basTravees: undefined, sommetTravees: undefined }
-  const points = [...implantation.points.slice(0, i), depart, ...arc, ...implantation.points.slice(i + 1)]
-  return points.length > POINTS_MAX ? null : points.map(auCm)
-}
-
 /** Formes de départ, que le client ajuste ensuite. */
 export const FORMES: Array<{ nom: string; points: PointPlan[] }> = [
   { nom: 'Façade droite', points: [{ x: 8, y: 14 }, { x: 28, y: 14 }] },
@@ -515,31 +483,41 @@ export function libelleHauteurs(hauteurs: number[]): string {
   return min === max ? metres(max) : `${min.toLocaleString('fr-FR')} à ${metres(max)}`
 }
 
-/** Résumé de l'implantation, pour le message envoyé à Urbanize. */
-export function resumeImplantation(implantation: Implantation): string[] {
-  const liste = segments(implantation)
-  const total = lineaire(implantation)
-  const nombres = (v: number[]) => v.map((x) => x.toLocaleString('fr-FR')).join(' / ')
-  const nbParties = parties(implantation.points).filter((p) => p.length > 1).length
-  return [
-    `- Linéaire : ${metres(total)} en ${liste.length} pan${liste.length > 1 ? 's' : ''}${nbParties > 1 ? `, ${nbParties} parties séparées` : ''}`,
-    ...liste.flatMap((s, i) => {
-      const hauts = hauteursPan(implantation, i)
-      const bas = departsPan(implantation, i)
-      const sommets = sommetsPan(implantation, i)
-      const abaissee = sommets.some((t, k) => t < hauts[k])
-      return [
-        `    . pan ${i + 1} : ${metres(s.longueur)}, hauteur ${libelleHauteurs(hauts)}, départ de toile ${libelleHauteurs(bas)}, toile ${metresCarres(surfacePan(implantation, i))}`,
-        `      travées : ${libelleTravees(s.longueur, implantation.largeurTravee)}`,
-        ...(new Set(hauts).size > 1 ? [`      hauteurs par travée : ${nombres(hauts)} m`] : []),
-        ...(new Set(bas).size > 1 ? [`      départs par travée : ${nombres(bas)} m`] : []),
-        ...(abaissee ? [`      toile abaissée, haut de toile par travée : ${nombres(sommets)} m`] : []),
-      ]
-    }),
-    `- Largeur des travées : ${metres(implantation.largeurTravee)}`,
-    `- Hauteur générale : ${metres(implantation.hauteur ?? 0)}${implantation.reglageHaut === 'travee' ? ' (ajustée par travée)' : ''}`,
-    `- Départ général de la toile : ${metres(implantation.bas)}${implantation.reglageBas === 'travee' ? ' (ajusté par travée)' : ''}`,
-    `- Surface de toile (indicative) : ${metresCarres(surface(implantation))}`,
-    '  (le découpage en travées est indicatif et ne représente pas l\'échafaudage réel)',
-  ]
+const auDixMillieme = (v: number) => Number(v.toFixed(4))
+
+/**
+ * Tracé et hauteurs tels que le chiffrage les reçoit : une liste de segments par
+ * partie continue du linéaire (donc par toile), chacun découpé en travées.
+ */
+export function toilesPourChiffrage(implantation: Implantation) {
+  const toiles: Array<Array<{ x1: number; y1: number; x2: number; y2: number; travees: Array<{ largeur: number; hauteur: number; bas: number; sommet: number }> }>> = []
+  let precedent = -2
+  segments(implantation).forEach((s, i) => {
+    // Un point posé deux fois au même endroit ne fait pas un pan.
+    if (s.longueur < 0.05) return
+    // Même toile tant qu'aucun segment retiré ne la sépare du pan précédent.
+    const suite = precedent >= 0 && !implantation.points.slice(precedent, s.i).some((p) => p.coupe)
+    if (!suite) toiles.push([])
+    precedent = s.i
+    const hauts = hauteursPan(implantation, i)
+    const bas = departsPan(implantation, i)
+    const sommets = sommetsPan(implantation, i)
+    toiles[toiles.length - 1].push({
+      x1: auDixMillieme(s.a.x),
+      y1: auDixMillieme(s.a.y),
+      x2: auDixMillieme(s.b.x),
+      y2: auDixMillieme(s.b.y),
+      travees: largeursTravees(s.longueur, implantation.largeurTravee).map((largeur, k) => ({
+        largeur: auDixMillieme(largeur),
+        hauteur: auDixMillieme(hauts[k]),
+        bas: auDixMillieme(bas[k]),
+        sommet: auDixMillieme(sommets[k]),
+      })),
+    })
+  })
+  return toiles
 }
+
+/** Vrai quand le tracé et la hauteur permettent un chiffrage. */
+export const implantationChiffrable = (implantation: Implantation) =>
+  implantation.hauteur !== null && lineaire(implantation) > 0 && lineaire(implantation) <= LINEAIRE_MAX_M

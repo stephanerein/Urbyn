@@ -7,6 +7,7 @@ export interface SelectionEchafaudage {
   // La mise en place est obligatoire : elle n'est pas un choix.
   /** Service facultatif : Urbanize se charge de la demande d'enseigne temporaire. */
   demandeEnseigne: boolean
+  /** Solution retenue sur la page de chiffrage, après lecture des deux solutions chiffrées. */
   pose: PoseId | null
   toile: ToileId | null
   /** Option M1 (réaction au feu), possible sur les deux toiles. */
@@ -39,12 +40,12 @@ export const TOILES: Array<{ id: ToileId; titre: string; description: string }> 
   {
     id: 'pleine',
     titre: 'Toile pleine',
-    description: 'Surface continue, pour un visuel dense.',
+    description: 'Densité de 450 g/m². Surface continue, pour un rendu couleur exceptionnel.',
   },
   {
     id: 'microperforee',
-    titre: 'Toile microperforée',
-    description: 'Laisse passer une partie de la lumière et limite la prise au vent.',
+    titre: 'Toile microperforée (mesh)',
+    description: 'Densité de 330 g/m². Laisse passer une partie de la lumière et limite la prise au vent.',
   },
 ]
 
@@ -76,31 +77,56 @@ export function ecrireSelection(selection: SelectionEchafaudage) {
   }
 }
 
-const DESTINATAIRE = 'info@urbanize.site'
-
-/** Message prérempli reprenant la sélection et l'échafaudage décrit, ouvert dans la messagerie du client. */
-export function lienEnvoi(selection: SelectionEchafaudage, echafaudage: string[]): string {
-  const pose = POSES.find((p) => p.id === selection.pose)?.titre ?? '—'
-  const toile = TOILES.find((t) => t.id === selection.toile)?.titre ?? '—'
-  const corps = [
-    'Bonjour,',
-    '',
-    "Je souhaite un devis pour un habillage d'échafaudage :",
-    '- Mise en place :',
-    ...MISE_EN_PLACE.map((prestation) => `    . ${prestation}`),
-    `- Demande d'enseigne temporaire : ${selection.demandeEnseigne ? 'oui' : 'non'}`,
-    `- Pose : ${pose}`,
-    `- Toile : ${toile}`,
-    `- Option M1 : ${selection.m1 ? 'oui' : 'non'}`,
-    '',
-    'Mon échafaudage :',
-    ...echafaudage,
-    '',
-    'Adresse du chantier :',
-    'Date souhaitée :',
-    '',
-    'Mes coordonnées :',
-  ].join('\n')
-  const sujet = "Habillage d'échafaudage — demande de devis"
-  return `mailto:${DESTINATAIRE}?subject=${encodeURIComponent(sujet)}&body=${encodeURIComponent(corps)}`
+/** Options choisies après l'estimation ; la solution retenue est la pose de la sélection. */
+export interface OptionsChiffrage {
+  /** Dépose de la toile sans cadre ; toujours comprise avec le cadre déporté. */
+  depose: boolean
+  /** Boisage (lambourdes), solution sans cadre uniquement. */
+  boisage: boolean
+  /** Graphisme (conception, puis exécution) demandé ; chiffré à part. */
+  graphisme: boolean
+  /** Urbanize règle les fournisseurs et facture le tout. */
+  priseEnChargeGlobale: boolean
 }
+
+const CLE_OPTIONS = 'echafaudageChiffrage'
+const OPTIONS_DEFAUT: OptionsChiffrage = {
+  depose: true,
+  boisage: false,
+  graphisme: false,
+  priseEnChargeGlobale: false,
+}
+
+export function lireOptionsChiffrage(): OptionsChiffrage {
+  if (typeof window === 'undefined') return OPTIONS_DEFAUT
+  try {
+    const brut = window.sessionStorage.getItem(CLE_OPTIONS)
+    if (!brut) return OPTIONS_DEFAUT
+    const o = JSON.parse(brut) as Partial<OptionsChiffrage>
+    return {
+      depose: o.depose !== false,
+      boisage: o.boisage === true,
+      graphisme: o.graphisme === true,
+      priseEnChargeGlobale: o.priseEnChargeGlobale === true,
+    }
+  } catch {
+    return OPTIONS_DEFAUT
+  }
+}
+
+export function ecrireOptionsChiffrage(options: OptionsChiffrage) {
+  try {
+    window.sessionStorage.setItem(CLE_OPTIONS, JSON.stringify(options))
+  } catch {
+    /* stockage indisponible : les options restent valables pour la page courante */
+  }
+}
+
+export const euros = (v: number) =>
+  `${v.toLocaleString('fr-FR', { minimumFractionDigits: Number.isInteger(v) ? 0 : 2, maximumFractionDigits: 2 })} €`
+
+export const fourchetteEuros = (bas: number, haut: number) => `${euros(bas).replace(' €', '')} à ${euros(haut)} HT`
+
+/** Coût du dispositif : une fourchette, ou un montant ferme en prise en charge globale. */
+export const montantDispositif = (d: { fourchette_basse: number; fourchette_haute: number; montant_ferme: number | null }) =>
+  d.montant_ferme === null ? fourchetteEuros(d.fourchette_basse, d.fourchette_haute) : `${euros(d.montant_ferme)} HT`
