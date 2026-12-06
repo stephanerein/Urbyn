@@ -10,6 +10,8 @@ export function ChampNombre({
   min,
   max,
   fige = false,
+  borne = false,
+  autoFocus = false,
   onValider,
 }: {
   id: string;
@@ -18,13 +20,20 @@ export function ChampNombre({
   min: number;
   max: number;
   fige?: boolean;
+  /** Une valeur hors limites est ramenée à la limite, au lieu d'être refusée. */
+  borne?: boolean;
+  /** Prend le focus à l'affichage, valeur sélectionnée : on peut taper tout de suite. */
+  autoFocus?: boolean;
   onValider: (v: number) => void;
 }) {
   const [saisie, setSaisie] = useState<string | null>(null);
   const valider = () => {
     if (saisie !== null) {
       const v = Number(saisie.trim().replace(',', '.'));
-      if (saisie.trim() && Number.isFinite(v) && v >= min && v <= max) onValider(v);
+      if (saisie.trim() && Number.isFinite(v)) {
+        if (borne) onValider(Math.min(max, Math.max(min, v)));
+        else if (v >= min && v <= max) onValider(v);
+      }
       setSaisie(null);
     }
   };
@@ -37,6 +46,8 @@ export function ChampNombre({
         id={id}
         inputMode="decimal"
         disabled={fige}
+        autoFocus={autoFocus}
+        onFocus={autoFocus ? (e) => e.target.select() : undefined}
         className="border-gray-300 mt-1 bg-white"
         value={saisie ?? valeur.toLocaleString('fr-FR', { maximumFractionDigits: 2, useGrouping: false })}
         onChange={(e) => setSaisie(e.target.value)}

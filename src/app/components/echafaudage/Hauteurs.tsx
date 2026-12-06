@@ -2,7 +2,9 @@ import { Minus, Plus } from 'lucide-react';
 import { ChampNombre } from './ChampNombre';
 import {
   HAUTEUR_MAX_M,
+  TOILE_MIN_M,
   borner,
+  departsPan,
   fixerValeur,
   hauteursPan,
   largeursTravees,
@@ -50,18 +52,24 @@ export function ChoixReglage({
   );
 }
 
-const TITRES: Record<'haut' | 'bas', string> = {
-  haut: 'Hauteurs travée par travée',
+/** Ce que l'on règle travée par travée : l'échafaudage (haut), la toile (départ et hauteur). */
+export type FaceTable = Extract<Face, 'haut' | 'bas'> | 'hauteurToile';
+
+const TITRES: Record<FaceTable, string> = {
+  haut: "Hauteurs de l'échafaudage travée par travée",
   bas: 'Départs de toile travée par travée',
+  hauteurToile: 'Hauteurs de toile travée par travée',
 };
 
-/** Saisie de toutes les travées d'une partie (haute ou basse), pan par pan. */
+const arrondi = (v: number) => Math.round(v * 100) / 100;
+
+/** Saisie de toutes les travées d'une partie (échafaudage ou toile), pan par pan. */
 export function TableTravees({
   face,
   implantation,
   onChange,
 }: {
-  face: Extract<Face, 'haut' | 'bas'>;
+  face: FaceTable;
   implantation: Implantation;
   onChange: (suivante: Implantation) => void;
 }) {
@@ -75,8 +83,11 @@ export function TableTravees({
       <div className="mt-3 space-y-4">
         {segments(implantation).map((s, pan) => {
           const hauts = hauteursPan(implantation, pan);
-          const valeurs = partiePan(face, implantation, pan);
           const sommets = sommetsPan(implantation, pan);
+          const departs = departsPan(implantation, pan);
+          // La hauteur de toile d'une travée : de son départ à son haut.
+          const valeurs =
+            face === 'hauteurToile' ? sommets.map((s, k) => arrondi(s - departs[k])) : partiePan(face, implantation, pan);
           return (
             <fieldset key={pan}>
               <legend className="text-xs font-bold uppercase tracking-wide text-gray-500 mb-2">
@@ -89,9 +100,25 @@ export function TableTravees({
                     id={`${face}-${pan}-${travee}`}
                     libelle={`T${travee + 1} · ${metres(Number(largeursTravees(s.longueur, implantation.largeurTravee)[travee].toFixed(2)))}`}
                     valeur={v}
-                    min={0}
+                    min={face === 'hauteurToile' ? TOILE_MIN_M : 0}
                     max={HAUTEUR_MAX_M}
-                    onValider={(saisie) =>
+                    borne
+                    onValider={(saisie) => {
+                      const haut = hauts[travee] ?? HAUTEUR_MAX_M;
+                      if (face === 'hauteurToile') {
+                        // Le haut de la toile ne dépasse pas l'échafaudage ; s'il l'atteint sans
+                        // limite générale, la toile suit de nouveau son sommet.
+                        const sommet = borner('sommet', (departs[travee] ?? 0) + saisie, {
+                          haut,
+                          bas: departs[travee] ?? 0,
+                          sommet: sommets[travee] ?? haut,
+                        });
+                        const suit = sommet >= haut && implantation.hauteurToile === null;
+                        return onChange({
+                          ...implantation,
+                          points: fixerValeur(implantation.points, 'sommet', pan, travee, suit ? null : sommet),
+                        });
+                      }
                       onChange({
                         ...implantation,
                         points: fixerValeur(
@@ -99,10 +126,10 @@ export function TableTravees({
                           face,
                           pan,
                           travee,
-                          borner(face, saisie, { haut: hauts[travee] ?? HAUTEUR_MAX_M, bas: 0, sommet: sommets[travee] ?? HAUTEUR_MAX_M }),
+                          borner(face, saisie, { haut, bas: 0, sommet: sommets[travee] ?? HAUTEUR_MAX_M }),
                         ),
-                      })
-                    }
+                      });
+                    }}
                   />
                 ))}
               </div>

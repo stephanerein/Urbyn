@@ -36,6 +36,8 @@ export interface Implantation {
   hauteur: number | null
   /** Départ général de la toile au-dessus du sol (0 : au sol). */
   bas: number
+  /** Hauteur générale de la toile, de son départ vers le haut ; null : jusqu'en haut de l'échafaudage. */
+  hauteurToile: number | null
   reglageHaut: Reglage
   reglageBas: Reglage
   /** Largeur des travées, indiquée par le client. */
@@ -72,6 +74,7 @@ export const IMPLANTATION_VIDE: Implantation = {
   points: [],
   hauteur: null,
   bas: 0,
+  hauteurToile: null,
   reglageHaut: 'uniforme',
   reglageBas: 'uniforme',
   largeurTravee: TRAVEE_M,
@@ -324,6 +327,10 @@ export function lireImplantation(): Implantation {
     const reglage = (r: unknown, propres: boolean): Reglage => (r === 'travee' || r === 'uniforme' ? r : propres ? 'travee' : 'uniforme')
     return {
       bas: typeof s.bas === 'number' && s.bas >= 0 && s.bas <= HAUTEUR_MAX_M ? s.bas : 0,
+      hauteurToile:
+        typeof s.hauteurToile === 'number' && s.hauteurToile >= TOILE_MIN_M && s.hauteurToile <= HAUTEUR_MAX_M
+          ? s.hauteurToile
+          : null,
       reglageHaut: reglage(s.reglageHaut, points.some((p) => p.h !== undefined || p.travees)),
       reglageBas: reglage(s.reglageBas, points.some((p) => p.b !== undefined || p.basTravees)),
       largeurTravee:
@@ -372,8 +379,9 @@ export function partiePan(face: Face, implantation: Implantation, i: number): nu
 }
 
 /**
- * Hauts de toile des travées du pan i : le haut de l'échafaudage, sauf si la
- * toile a été abaissée ; elle ne le dépasse jamais.
+ * Hauts de toile des travées du pan i : le départ plus la hauteur de toile
+ * générale, ou le haut de l'échafaudage si elle n'est pas limitée, sauf réglage
+ * propre à la travée ; la toile ne dépasse jamais l'échafaudage.
  */
 export function sommetsPan(implantation: Implantation, i: number): number[] {
   const s = segments(implantation)[i]
@@ -381,7 +389,8 @@ export function sommetsPan(implantation: Implantation, i: number): number[] {
   const departs = departsPan(implantation, i)
   return hauteursPan(implantation, i).map((h, k) => {
     const propre = s.a.sommetTravees?.[k] ?? s.a.t
-    return propre === undefined ? h : Math.min(h, Math.max(propre, departs[k] + TOILE_MIN_M))
+    const voulu = propre ?? (implantation.hauteurToile === null ? h : departs[k] + implantation.hauteurToile)
+    return Math.min(h, Math.max(voulu, departs[k] + TOILE_MIN_M))
   })
 }
 
@@ -394,6 +403,30 @@ export function departsPan(implantation: Implantation, i: number): number[] {
   return valeursPan(implantation, i, implantation.bas, implantation.reglageBas === 'travee', 'bas')
     .slice(0, hauts.length)
     .map((b, k) => Math.max(0, Math.min(b, hauts[k] - TOILE_MIN_M)))
+}
+
+/**
+ * Plus haut départ de toile possible : la toile garde au moins TOILE_MIN_M sous
+ * le haut de l'échafaudage, donc départ + hauteur de toile ne le dépassent pas.
+ */
+export function departMaximum(hauteur: number | null): number {
+  return Math.round(((hauteur ?? HAUTEUR_MAX_M) - TOILE_MIN_M) * 100) / 100
+}
+
+/** Départ général effectif : celui saisi, ramené sous le haut de l'échafaudage. */
+export function departGeneral(implantation: Implantation): number {
+  return Math.min(implantation.bas, departMaximum(implantation.hauteur))
+}
+
+/** Plus grande hauteur de toile générale : du départ jusqu'au haut de l'échafaudage. */
+export function hauteurToileMaximum(implantation: Implantation): number {
+  return Math.round(((implantation.hauteur ?? HAUTEUR_MAX_M) - departGeneral(implantation)) * 100) / 100
+}
+
+/** Hauteur de toile générale effective : celle saisie, sans dépasser l'échafaudage. */
+export function hauteurToileGenerale(implantation: Implantation): number {
+  const max = hauteurToileMaximum(implantation)
+  return implantation.hauteurToile === null ? max : Math.min(implantation.hauteurToile, max)
 }
 
 /** Fixe le haut ou le départ d'une travée, ou du pan entier ; null rétablit la valeur héritée. */

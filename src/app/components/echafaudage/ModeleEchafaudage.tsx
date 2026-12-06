@@ -34,8 +34,9 @@ import { EncartOptions } from './EncartOptions';
 // vertical), glisser de haut en bas (inclinaison), Maj + glisser (bascule). Le
 // cadrage ne dépend pas des angles : il reste entier, à la même échelle. Un clic sur
 // une travée la sélectionne (un second clic prend tout le pan). Toile affichée, les
-// poignées règlent la toile (son haut et son bas, entre le pied et le sommet de
-// l'échafaudage) ; toile masquée, la poignée règle la hauteur de l'échafaudage.
+// poignée noire règle la hauteur de l'échafaudage, les poignées roses le haut et
+// le bas de la toile (entre le pied et le sommet de l'échafaudage) : les deux se
+// règlent à tout moment, la toile pouvant être masquée sans rien changer.
 
 /** Angles de vue, en degrés. */
 interface Angles {
@@ -115,7 +116,12 @@ export function ModeleEchafaudage({
     if (!selection) return;
     // Une toile remontée jusqu'en haut suit de nouveau l'échafaudage.
     const pan = liste[selection.pan].a;
-    const suit = face === 'sommet' && v >= valeurChoisie('haut') && (selection.entier || pan.t === undefined);
+    // Sans limite générale de hauteur de toile, elle suit de nouveau le sommet.
+    const suit =
+      face === 'sommet' &&
+      implantation.hauteurToile === null &&
+      v >= valeurChoisie('haut') &&
+      (selection.entier || pan.t === undefined);
     onChange(reglerElement(implantation, face, selection.pan, selection.entier ? null : selection.travee, suit ? null : v));
   };
 
@@ -226,12 +232,11 @@ export function ModeleEchafaudage({
         );
         const k = selection.travee;
         const milieu = selection.entier ? entre(s.a, s.b, 0.5) : entre(rue[k], rue[k + 1], 0.5);
-        // Ce qui est affiché est ce qui se règle.
+        // L'échafaudage et la toile se règlent chacun à leur poignée, ensemble.
+        poignees.push({ face: 'haut', ...ecran(milieu, hauteurs[k]) });
         if (avecToile) {
           poignees.push({ face: 'sommet', ...ecran(milieu, sommets[k]) });
           poignees.push({ face: 'bas', ...ecran(milieu, departs[k]) });
-        } else {
-          poignees.push({ face: 'haut', ...ecran(milieu, hauteurs[k]) });
         }
       }
 
@@ -305,13 +310,19 @@ export function ModeleEchafaudage({
     const rayonSol = Math.max(...sol.map((p) => Math.hypot(p.x - axe.x, p.y - axe.y)));
     const sphere = Math.hypot(rayonSol, hautMax / 2);
     const demi = sphere * 1.06 + 0.4;
+    const rayon = sphere * 0.044 + 0.15;
+    // Toile affichée, la poignée de l'échafaudage se place au-dessus de son sommet
+    // (à l'écran, quel que soit l'angle) : elle ne masque pas celle du haut de la toile.
+    const decalage = avecToile ? rayon * 2.3 : 0;
     return {
       pans: pans.map((p) => p.elements),
       marques,
-      poignees,
+      poignees: poignees.map((p) =>
+        p.face === 'haut' ? { ...p, x: p.x + decalage * Math.sin(bascule), y: p.y - decalage * Math.cos(bascule) } : p,
+      ),
       milieux,
       cadre: { l: 2 * demi, h: 2 * demi },
-      rayon: sphere * 0.044 + 0.15,
+      rayon,
       viewBox: `${-demi} ${-demi} ${2 * demi} ${2 * demi}`,
     };
   }, [vu, liste, angles, avecToile, toile, selection?.pan, selection?.travee, selection?.entier]);
@@ -347,12 +358,21 @@ export function ModeleEchafaudage({
                 ['Afficher les pans', avecPans, setAvecPans],
               ]}
             />
-            {/* Indicateur de surface, mis à jour à chaque réglage, comme le métrage sur le plan */}
-            <div className="pointer-events-none absolute left-3 top-3 z-10 rounded-md bg-black px-2.5 py-1.5 text-white shadow-md" aria-live="polite">
-              <span className="block text-[10px] font-normal uppercase tracking-wide text-gray-300">Surface de toile</span>
-              <span className="block text-sm font-medium leading-tight">
-                {aire > 0 ? metresCarres(aire) : '—'}
-              </span>
+            {/* Indicateurs distincts, mis à jour à chaque réglage, comme le métrage sur le plan :
+                l'échafaudage en noir, la toile en rose comme leurs poignées */}
+            <div className="pointer-events-none absolute left-3 top-3 z-10 flex flex-col items-start gap-1" aria-live="polite">
+              <div className="rounded-md bg-black px-2.5 py-1.5 text-white shadow-md">
+                <span className="block text-[10px] font-normal uppercase tracking-wide text-gray-300">Échafaudage</span>
+                <span className="block text-sm font-medium leading-tight">
+                  {`${Number(total.toFixed(2)).toLocaleString('fr-FR')} ml`}
+                </span>
+              </div>
+              <div className="rounded-md bg-pink-600 px-2.5 py-1.5 text-white shadow-md">
+                <span className="block text-[10px] font-normal uppercase tracking-wide text-pink-100">Toile</span>
+                <span className="block text-sm font-medium leading-tight">
+                  {aire > 0 ? metresCarres(aire) : '—'}
+                </span>
+              </div>
             </div>
           <svg
             ref={svg}
@@ -368,7 +388,7 @@ export function ModeleEchafaudage({
               e.preventDefault();
               pivoter(e.shiftKey ? { bascule: lateral } : { azimut: lateral, inclinaison: vertical });
             }}
-            className="block w-full h-[360px] md:h-[440px] pt-14 pb-10 lg:py-0 rounded-lg border-2 border-slate-200 bg-slate-50 cursor-grab active:cursor-grabbing select-none"
+            className="block w-full h-[360px] md:h-[440px] pt-24 pb-10 lg:py-0 rounded-lg border-2 border-slate-200 bg-slate-50 cursor-grab active:cursor-grabbing select-none"
             style={{ touchAction: 'pan-y', ...(coteACote && { height: HAUTEUR_COTE_A_COTE_PX }) }}
             onPointerDown={(e) => {
               rotation.current = {
@@ -519,11 +539,16 @@ export function ModeleEchafaudage({
                       )})`}
                 </span>{' '}
                 :{' '}
-                {!avecToile
-                  ? `échafaudage de ${selection.entier ? libelleHauteurs(hauteursPan(implantation, selection.pan)) : metres(valeurChoisie('haut'))}. Poignée noire : sa hauteur.`
-                  : selection.entier
-                    ? `toile : bas ${libelleHauteurs(departsPan(implantation, selection.pan))}, haut ${libelleHauteurs(sommetsPan(implantation, selection.pan))}. Poignées roses : la toile.`
-                    : `toile de ${metres(valeurChoisie('bas'))} à ${metres(valeurChoisie('sommet'))}. Poignées roses : la toile.`}{' '}
+                {`échafaudage de ${selection.entier ? libelleHauteurs(hauteursPan(implantation, selection.pan)) : metres(valeurChoisie('haut'))} de haut`}
+                {avecToile
+                  ? `, toile de ${metresCarres(
+                      selection.entier
+                        ? surfacePan(implantation, selection.pan)
+                        : largeursTravees(liste[selection.pan].longueur, implantation.largeurTravee)[selection.travee] *
+                            (valeurChoisie('sommet') - valeurChoisie('bas')),
+                    )}`
+                  : ''}
+                . Poignée noire : hauteur de l'échafaudage{avecToile ? ' ; poignées roses : haut et bas de la toile' : ''}.{' '}
                 {selection.entier ? 'Nouveau clic : la travée.' : 'Nouveau clic : tout le pan.'}
                 {ajustee && (
                   <>
@@ -537,7 +562,7 @@ export function ModeleEchafaudage({
             ) : (
               <p>
                 {avecToile
-                  ? 'Cliquez une travée pour régler sa toile (masquez-la pour régler l’échafaudage).'
+                  ? 'Cliquez une travée pour régler l’échafaudage (poignée noire) et sa toile (poignées roses).'
                   : 'Cliquez une travée pour régler la hauteur de l’échafaudage.'}{' '}
                 Glissez pour faire pivoter, Maj + glisser pour basculer.
               </p>

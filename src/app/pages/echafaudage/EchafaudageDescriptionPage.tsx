@@ -21,8 +21,13 @@ import {
   PROFONDEUR_M,
   TRAVEE_M,
   TRAVEE_MAX_M,
+  TOILE_MIN_M,
   TRAVEE_MIN_M,
   changerLargeurTravee,
+  departGeneral,
+  departMaximum,
+  hauteurToileGenerale,
+  hauteurToileMaximum,
   libelleTravees,
   ecrireImplantation,
   lineaire,
@@ -86,6 +91,9 @@ export function EchafaudageDescriptionPage() {
   };
 
   const liste = segments(implantation);
+  // Le départ de la toile et sa hauteur tiennent toujours sous le haut de l'échafaudage.
+  const departMax = departMaximum(implantation.hauteur);
+  const toileMax = hauteurToileMaximum(implantation);
   const total = lineaire(implantation);
   const erreurLineaire =
     liste.length === 0
@@ -94,7 +102,7 @@ export function EchafaudageDescriptionPage() {
         ? `Au-delà de ${LINEAIRE_MAX_M} m de linéaire, contactez-nous directement.`
         : null;
   const erreurHauteur =
-    implantation.hauteur === null ? `Indiquez une hauteur comprise entre ${HAUTEUR_MIN_M} et ${HAUTEUR_MAX_M} m.` : null;
+    implantation.hauteur === null ? `Indiquez la hauteur maximale de l'échafaudage, comprise entre ${HAUTEUR_MIN_M} et ${HAUTEUR_MAX_M} m.` : null;
 
   const estimer = () => {
     setTentative(true);
@@ -133,7 +141,7 @@ export function EchafaudageDescriptionPage() {
 
             <h1 className="text-3xl md:text-4xl font-bold mb-3 text-black">Décrivez votre échafaudage</h1>
             <p className="text-lg text-gray-600 mb-10 max-w-[70ch]">
-              Dessinez son linéaire vu de dessus, indiquez sa hauteur : le modèle se construit en temps réel.
+              Dessinez son linéaire vu de dessus, indiquez sa hauteur maximale : le modèle se construit en temps réel.
             </p>
 
             {/* Sur grand écran, le plan et le volume se lisent côte à côte */}
@@ -198,13 +206,17 @@ export function EchafaudageDescriptionPage() {
             </p>
             <ModeleEchafaudage implantation={implantation} onChange={appliquer} toile={selection.toile} coteACote={coteACote} />
 
-            {/* Les réglages de hauteur, sous le modèle qui les montre */}
+            {/* Les réglages, sous le modèle qui les montre : l'échafaudage d'un côté, la toile de l'autre */}
             <div className={PANNEAU}>
-              <h3 className="text-sm font-bold text-black mb-3">Réglages des hauteurs</h3>
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div>
+              <h3 className="text-sm font-bold text-black mb-3">Réglages de l'échafaudage et de la toile</h3>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <fieldset className="rounded-md border border-slate-300 p-3">
+                  <legend className="flex items-center gap-1.5 px-1 text-xs font-bold uppercase tracking-wide text-black">
+                    <span className="h-2.5 w-2.5 rounded-full bg-slate-900" aria-hidden="true" />
+                    Échafaudage
+                  </legend>
                   <Label htmlFor="hauteur" className="text-black text-xs font-bold">
-                    {implantation.reglageHaut === 'uniforme' ? 'Hauteur (m)' : 'Hauteur par défaut (m)'}{' '}
+                    Hauteur maximale de l'échafaudage (m){' '}
                     <span className="text-red-500" aria-hidden="true">*</span>
                   </Label>
                   <Input
@@ -218,40 +230,71 @@ export function EchafaudageDescriptionPage() {
                   />
                   <ChoixReglage
                     nom="reglage-haut"
-                    legende="Hauteur : identique pour toutes les travées, ou par travée"
+                    legende="Hauteur de l'échafaudage : identique pour toutes les travées, ou par travée"
                     valeur={implantation.reglageHaut}
                     onChange={(reglageHaut) => appliquer({ ...implantation, reglageHaut })}
                   />
-                </div>
-                <div className="flex flex-col gap-2">
-                  <ChampNombre
-                    id="depart"
-                    libelle={implantation.reglageBas === 'uniforme' ? 'Départ de la toile (m)' : 'Départ par défaut (m)'}
-                    valeur={implantation.bas}
-                    min={0}
-                    max={HAUTEUR_MAX_M}
-                    onValider={(bas) => appliquer({ ...implantation, bas })}
-                  />
-                  <ChoixReglage
-                    nom="reglage-bas"
-                    legende="Départ de la toile : identique pour toutes les travées, ou par travée"
-                    valeur={implantation.reglageBas}
-                    onChange={(reglageBas) => appliquer({ ...implantation, reglageBas })}
-                  />
-                </div>
+                  <p className="text-xs text-gray-500 mt-2">De {HAUTEUR_MIN_M} à {HAUTEUR_MAX_M} m.</p>
+                </fieldset>
+                <fieldset className="rounded-md border border-pink-300 p-3">
+                  <legend className="flex items-center gap-1.5 px-1 text-xs font-bold uppercase tracking-wide text-black">
+                    <span className="h-2.5 w-2.5 rounded-full bg-pink-600" aria-hidden="true" />
+                    Toile
+                  </legend>
+                  <div className="flex flex-col gap-2">
+                    <ChampNombre
+                      id="depart"
+                      libelle={implantation.reglageBas === 'uniforme' ? 'Départ de la toile (m)' : 'Départ par défaut (m)'}
+                      valeur={departGeneral(implantation)}
+                      min={0}
+                      max={departMax}
+                      borne
+                      onValider={(bas) => appliquer({ ...implantation, bas })}
+                    />
+                    {implantation.hauteur !== null ? (
+                      <ChampNombre
+                        id="hauteur-toile"
+                        libelle={implantation.reglageBas === 'uniforme' ? 'Hauteur de la toile (m)' : 'Hauteur maximale de la toile (m)'}
+                        valeur={hauteurToileGenerale(implantation)}
+                        min={TOILE_MIN_M}
+                        max={toileMax}
+                        borne
+                        // Jusqu'en haut : la toile suit l'échafaudage s'il change de hauteur.
+                        onValider={(v) => appliquer({ ...implantation, hauteurToile: v >= toileMax ? null : v })}
+                      />
+                    ) : (
+                      <p className="text-xs text-gray-500">
+                        La hauteur de la toile se règle dès que celle de l'échafaudage est saisie.
+                      </p>
+                    )}
+                    <ChoixReglage
+                      nom="reglage-bas"
+                      legende="Toile : départ et hauteur identiques pour toutes les travées, ou par travée"
+                      valeur={implantation.reglageBas}
+                      onChange={(reglageBas) => appliquer({ ...implantation, reglageBas })}
+                    />
+                  </div>
+                </fieldset>
               </div>
               {(tentative || hauteurSaisie) && erreurHauteur && (
                 <p role="alert" className="text-sm text-red-700 mt-2">{erreurHauteur}</p>
               )}
               <p className="text-xs text-gray-500 mt-2">
                 Départ à 0 : la toile part du pied de l'échafaudage. Relevez-le pour laisser libre un passage ou une
-                vitrine ; pour certaines travées seulement, cliquez-les sur le modèle.
+                vitrine ; pour certaines travées seulement, cliquez-les sur le modèle. Le départ plus la hauteur de la
+                toile ne dépassent jamais le haut de l'échafaudage
+                {implantation.hauteur !== null
+                  ? ` : départ de 0 à ${metres(departMax)}, la toile gardant ${metres(TOILE_MIN_M)} au moins.`
+                  : '.'}
               </p>
               {implantation.reglageHaut === 'travee' && implantation.hauteur !== null && liste.length > 0 && (
                 <TableTravees face="haut" implantation={implantation} onChange={appliquer} />
               )}
               {implantation.reglageBas === 'travee' && implantation.hauteur !== null && liste.length > 0 && (
-                <TableTravees face="bas" implantation={implantation} onChange={appliquer} />
+                <>
+                  <TableTravees face="bas" implantation={implantation} onChange={appliquer} />
+                  <TableTravees face="hauteurToile" implantation={implantation} onChange={appliquer} />
+                </>
               )}
               {liste.length > 0 &&
                 (implantation.hauteur !== null ? (

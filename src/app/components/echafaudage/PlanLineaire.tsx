@@ -5,16 +5,22 @@ import { ChampNombre } from './ChampNombre';
 import { EncartOptions } from './EncartOptions';
 import {
   FORMES,
+  HAUTEUR_MAX_M,
+  HAUTEUR_MIN_M,
   PAS_EXPERT_M,
+  LINEAIRE_MAX_M,
   PAS_GRILLE_M,
   POINTS_MAX,
   PROFONDEUR_M,
   arrondiGrille,
+  changerLongueur,
   coteBatiment,
   distance,
   fileInterieure,
+  hauteursPan,
   lineaire,
   metres,
+  reglerElement,
   segments,
   supprimerPoint,
   supprimerSegment,
@@ -26,7 +32,7 @@ import {
 // - clic sur le fond : prolonge le tracé ;
 // - glisser le fond : déplace la vue ;
 // - glisser un angle : le déplace ; glisser un côté : le décale ;
-// - clic sur un côté : le sélectionne, pour le supprimer.
+// - clic sur un côté : le sélectionne, pour en saisir la longueur ou le supprimer.
 // Cotes, points et « + » sont toujours affichés, pour travailler au centimètre ;
 // rien n'apparaît au survol.
 
@@ -624,7 +630,36 @@ export function PlanLineaire({
       {/* Sous le plan, pour ne rien masquer du tracé */}
       <div className="mt-2 min-h-9 lg:min-h-12" aria-live="polite">
         {segmentChoisi ? (
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-end gap-3">
+            <p className="text-sm font-bold text-black self-center">Pan {liste.indexOf(segmentChoisi) + 1}</p>
+            <div className="w-36">
+              {/* Un autre côté, une autre valeur : le champ est recréé et reprend le focus */}
+              <ChampNombre
+                key={segmentChoisi.i}
+                id="segment-longueur"
+                libelle="Longueur (m)"
+                valeur={Number(segmentChoisi.longueur.toFixed(2))}
+                min={PAS_EXPERT_M}
+                max={LINEAIRE_MAX_M}
+                autoFocus={coteACote}
+                onValider={(v) => poser(changerLongueur(points, segmentChoisi.i, v))}
+              />
+            </div>
+            {/* Hauteur de l'échafaudage sur ce pan, une fois la hauteur générale saisie */}
+            {implantation.hauteur !== null && (
+              <div className="w-48">
+                <ChampNombre
+                  key={`hauteur-${segmentChoisi.i}`}
+                  id="segment-hauteur"
+                  libelle="Hauteur maximale de l'échafaudage (m)"
+                  valeur={Math.max(...hauteursPan(implantation, liste.indexOf(segmentChoisi)))}
+                  min={HAUTEUR_MIN_M}
+                  max={HAUTEUR_MAX_M}
+                  borne
+                  onValider={(v) => onChange(reglerElement(implantation, 'haut', liste.indexOf(segmentChoisi), null, v))}
+                />
+              </div>
+            )}
             <Button size="sm" className="bg-black text-white hover:bg-gray-800" onClick={() => retirerSegment(segmentChoisi.i)}>
               <Trash2 className="h-4 w-4 mr-2" />
               Supprimer ce segment
@@ -651,7 +686,8 @@ export function PlanLineaire({
           </div>
         ) : (
           <p className="text-xs text-gray-500">
-            Cliquez pour tracer, un point pour le positionner, un côté pour le supprimer ; «&nbsp;+&nbsp;» insère un point.
+            Cliquez pour tracer, un point pour le positionner, un côté pour en saisir la longueur ou le supprimer ;
+            «&nbsp;+&nbsp;» insère un point.
             Carreau&nbsp;: {maille < 1 ? '50\u00a0cm' : `${maille}\u00a0m`}&nbsp;; bande rose&nbsp;: côté bâtiment.
           </p>
         )}
