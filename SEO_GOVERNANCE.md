@@ -124,6 +124,7 @@ Ce document est la checklist obligatoire à consulter avant tout déploiement.
 | Totem Sign-IZ location | `/habillage-urbain/totems/sign-iz/location` | Totem Sign-IZ — Location | Product, Breadcrumb |
 | Totem Caisson Bois 120 location | `/habillage-urbain/totems/caisson-bois-120/location` | Totem Caisson Bois 120 — Location | Product, Breadcrumb |
 | Habillage d'échafaudage | `/habillage-urbain/echafaudages` | Habillage d'échafaudage : bâche imprimée, pleine ou microperforée | Breadcrumb, Service |
+| Habillage de façade | `/habillage-urbain/facades` | Habillage de façade : toile imprimée tendue sur châssis | Breadcrumb, Service |
 | Palissade | `/habillage-urbain/palissades` | Palissade de chantier — Configuration | Breadcrumb |
 | Massif béton | `/habillage-urbain/massifs-beton` | Massif béton — Sélection | Breadcrumb |
 | BET | `/bureau-d-etudes` | Bureau d'études techniques | Breadcrumb |
@@ -153,6 +154,12 @@ Ce document est la checklist obligatoire à consulter avant tout déploiement.
 | `/habillage-urbain/echafaudages/options` | Options de la solution retenue, étape de parcours |
 | `/habillage-urbain/echafaudages/informations` | Dépôt des pièces et du projet graphique, étape de parcours |
 | `/habillage-urbain/echafaudages/coordonnees` | Coordonnées et adresse du chantier, étape de parcours |
+| `/habillage-urbain/facades/services` | Choix des services (façade), étape de parcours |
+| `/habillage-urbain/facades/habillage-de-rue` | Description de l'habillage de rue (châssis bois, portes), étape de parcours |
+| `/habillage-urbain/facades/habillage-de-mur` | Description de l'habillage de mur (châssis aluminium, départ), étape de parcours |
+| `/habillage-urbain/facades/description` | Ancienne adresse : renvoie vers la description de l'habillage choisi |
+| `/habillage-urbain/facades/informations` | Dépôt des pièces et du projet graphique (façade), étape de parcours |
+| `/habillage-urbain/facades/coordonnees` | Coordonnées et adresse du chantier (façade), étape de parcours |
 
 ### Pages non-couvertes (flow intermédiaire, pas nécessaires au référencement)
 

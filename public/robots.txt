@@ -23,6 +23,12 @@ Disallow: /habillage-urbain/echafaudages/chiffrage
 Disallow: /habillage-urbain/echafaudages/options
 Disallow: /habillage-urbain/echafaudages/informations
 Disallow: /habillage-urbain/echafaudages/coordonnees
+Disallow: /habillage-urbain/facades/services
+Disallow: /habillage-urbain/facades/description
+Disallow: /habillage-urbain/facades/habillage-de-rue
+Disallow: /habillage-urbain/facades/habillage-de-mur
+Disallow: /habillage-urbain/facades/informations
+Disallow: /habillage-urbain/facades/coordonnees
 Disallow: /bureau-d-etudes/resultats
 
 # Étapes intermédiaires du configurateur et du parcours patio (la page /configurateur reste indexable)

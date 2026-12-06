@@ -184,10 +184,14 @@ export function DefinirBesoinPage() {
       return;
     }
 
-    if (productId === 'facade' || productId === 'mat') {
-      const libelle =
-        productId === 'facade' ? "L'habillage de façade"
-        : 'Le mât';
+    // L'habillage de façade a sa page de présentation, puis le choix des services
+    if (productId === 'facade') {
+      navigate('/habillage-urbain/facades');
+      return;
+    }
+
+    if (productId === 'mat') {
+      const libelle = 'Le mât';
       toast.info("Service bientôt disponible", {
         description: `${libelle} est un service sur mesure. Contactez notre bureau d'étude via le chat pour plus d'informations.`
       });

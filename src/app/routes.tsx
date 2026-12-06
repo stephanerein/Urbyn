@@ -16,6 +16,13 @@ import { EchafaudageChiffragePage } from './pages/echafaudage/EchafaudageChiffra
 import { EchafaudageOptionsPage } from './pages/echafaudage/EchafaudageOptionsPage';
 import { EchafaudageInformationsPage } from './pages/echafaudage/EchafaudageInformationsPage';
 import { EchafaudageCoordonneesPage } from './pages/echafaudage/EchafaudageCoordonneesPage';
+import { FacadePresentationPage } from './pages/facade/FacadePresentationPage';
+import { FacadeServicesPage } from './pages/facade/FacadeServicesPage';
+import { FacadeRuePage } from './pages/facade/FacadeRuePage';
+import { FacadeMurPage } from './pages/facade/FacadeMurPage';
+import { FacadeDescriptionRedirect } from './pages/facade/FacadeDescriptionRedirect';
+import { FacadeInformationsPage } from './pages/facade/FacadeInformationsPage';
+import { FacadeCoordonneesPage } from './pages/facade/FacadeCoordonneesPage';
 import { DefinirBesoinPage } from './pages/DefinirBesoinPage';
 import { ServicesAdditionnelsPage } from './pages/ServicesAdditionnelsPage';
 import { ServicesSpecifiquesPage } from './pages/ServicesSpecifiquesPage';
@@ -140,6 +147,14 @@ export function AppRoutes() {
       <Route path="/habillage-urbain/echafaudages/options" element={<EchafaudageOptionsPage />} />
       <Route path="/habillage-urbain/echafaudages/informations" element={<EchafaudageInformationsPage />} />
       <Route path="/habillage-urbain/echafaudages/coordonnees" element={<EchafaudageCoordonneesPage />} />
+      <Route path="/habillage-urbain/facades" element={<FacadePresentationPage />} />
+      <Route path="/habillage-urbain/facades/services" element={<FacadeServicesPage />} />
+      <Route path="/habillage-urbain/facades/habillage-de-rue" element={<FacadeRuePage />} />
+      <Route path="/habillage-urbain/facades/habillage-de-mur" element={<FacadeMurPage />} />
+      {/* Ancienne adresse de la description, avant sa séparation en deux pages. */}
+      <Route path="/habillage-urbain/facades/description" element={<FacadeDescriptionRedirect />} />
+      <Route path="/habillage-urbain/facades/informations" element={<FacadeInformationsPage />} />
+      <Route path="/habillage-urbain/facades/coordonnees" element={<FacadeCoordonneesPage />} />
 
       {/* Palissade Routes */}
       <Route path="/habillage-urbain/palissades" element={<PalissadeSubTypePage />} />
