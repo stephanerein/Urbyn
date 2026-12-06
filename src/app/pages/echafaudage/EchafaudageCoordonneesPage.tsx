@@ -11,7 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 import { submitDemandeEchafaudage } from '../../api/echafaudage';
 import { ApiError } from '../../api/client';
 import type { PatioChantier, PatioContact } from '../../api/ombrage';
-import { POSES, TOILES, euros, montantDispositif } from '../../lib/echafaudage';
+import { POSES, TOILES } from '../../lib/echafaudage';
 import { fichiersAEnvoyer, useDepotEchafaudage, viderDepot } from '../../lib/echafaudageDepot';
 import { metresCarres } from '../../lib/echafaudageModele';
 import { PAYS, POSTAL_CODE_FORMATS, useVillesParCodePostal } from '../../lib/postalLookup';
@@ -156,28 +156,15 @@ export function EchafaudageCoordonneesPage() {
                     </li>
                     {solution && (
                       <>
-                        <li>
-                          • {solution.total.ferme ? 'Dispositif' : 'Coût estimé du dispositif'} :{' '}
-                          {montantDispositif(solution.dispositif)}
-                          {solution.dispositif.boisage ? ', boisage compris' : ''}
-                          {pose.id === 'sans-cadre' ? (solution.dispositif.depose ? ', dépose comprise' : ', sans dépose') : ''}
-                        </li>
-                        <li>• Accompagnement Urbanize : {euros(solution.accompagnement.total)} HT</li>
-                        {selection.demandeEnseigne && (
-                          <li>
-                            • Demande d'enseigne temporaire,{' '}
-                            {solution.accompagnement.enseigne_offerte ? 'offerte' : "comprise dans l'accompagnement"}
-                          </li>
+                        {pose.id === 'sans-cadre' && (
+                          <li>• {solution.dispositif.depose ? 'Dépose de la toile comprise' : 'Sans dépose de la toile'}</li>
                         )}
+                        {solution.dispositif.boisage && <li>• Boisage</li>}
+                        {solution.total.ferme && <li>• Prise en charge globale par Urbanize</li>}
+                        {selection.demandeEnseigne && <li>• Demande d'enseigne temporaire</li>}
                         {solution.accompagnement.a_chiffrer.length > 0 && (
-                          <li>• À définir avec vous, chiffré à part : {solution.accompagnement.a_chiffrer.join(', ').toLowerCase()}</li>
+                          <li>• À définir avec vous : {solution.accompagnement.a_chiffrer.join(', ').toLowerCase()}</li>
                         )}
-                        <li>
-                          • Devis Urbanize
-                          {solution.total.ferme ? ' (prise en charge globale), montant ferme' : ''} :{' '}
-                          {euros(solution.devis_urbanize.ht)} HT, acompte à la commande{' '}
-                          {euros(solution.devis_urbanize.acompte_ttc)} TTC
-                        </li>
                       </>
                     )}
                   </ul>
