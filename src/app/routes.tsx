@@ -14,6 +14,7 @@ import { EchafaudageServicesPage } from './pages/echafaudage/EchafaudageServices
 import { EchafaudageDescriptionPage } from './pages/echafaudage/EchafaudageDescriptionPage';
 import { EchafaudageChiffragePage } from './pages/echafaudage/EchafaudageChiffragePage';
 import { EchafaudageOptionsPage } from './pages/echafaudage/EchafaudageOptionsPage';
+import { EchafaudageInformationsPage } from './pages/echafaudage/EchafaudageInformationsPage';
 import { EchafaudageCoordonneesPage } from './pages/echafaudage/EchafaudageCoordonneesPage';
 import { DefinirBesoinPage } from './pages/DefinirBesoinPage';
 import { ServicesAdditionnelsPage } from './pages/ServicesAdditionnelsPage';
@@ -137,6 +138,7 @@ export function AppRoutes() {
       <Route path="/habillage-urbain/echafaudages/description" element={<EchafaudageDescriptionPage />} />
       <Route path="/habillage-urbain/echafaudages/chiffrage" element={<EchafaudageChiffragePage />} />
       <Route path="/habillage-urbain/echafaudages/options" element={<EchafaudageOptionsPage />} />
+      <Route path="/habillage-urbain/echafaudages/informations" element={<EchafaudageInformationsPage />} />
       <Route path="/habillage-urbain/echafaudages/coordonnees" element={<EchafaudageCoordonneesPage />} />
 
       {/* Palissade Routes */}

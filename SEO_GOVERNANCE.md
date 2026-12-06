@@ -151,6 +151,7 @@ Ce document est la checklist obligatoire à consulter avant tout déploiement.
 | `/habillage-urbain/echafaudages/description` | Tracé de l'échafaudage par le client, étape de parcours |
 | `/habillage-urbain/echafaudages/chiffrage` | Estimation calculée pour le client, étape de parcours |
 | `/habillage-urbain/echafaudages/options` | Options de la solution retenue, étape de parcours |
+| `/habillage-urbain/echafaudages/informations` | Dépôt des pièces et du projet graphique, étape de parcours |
 | `/habillage-urbain/echafaudages/coordonnees` | Coordonnées et adresse du chantier, étape de parcours |
 
 ### Pages non-couvertes (flow intermédiaire, pas nécessaires au référencement)

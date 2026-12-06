@@ -66,12 +66,12 @@ export function EchafaudageOptionsPage() {
 
   const continuer = (taille?: 'lg') => (
     <Button
-      onClick={() => navigate('/habillage-urbain/echafaudages/coordonnees')}
+      onClick={() => navigate('/habillage-urbain/echafaudages/informations')}
       disabled={!devis || calcul || !!erreur}
       size={taille}
       className="bg-black text-white hover:bg-gray-800"
     >
-      Continuer : mes coordonnées
+      Continuer : informations complémentaires
       <ArrowRight className="w-4 h-4 ml-2" />
     </Button>
   );
@@ -154,6 +154,11 @@ export function EchafaudageOptionsPage() {
                       coche={selection.demandeEnseigne}
                       onChange={demanderEnseigne}
                     />
+                    {selection.demandeEnseigne && (
+                      <p role="note" className="ml-7 rounded-lg bg-slate-50 p-3 text-sm text-black">
+                        Nous reviendrons vers vous pour vous demander des informations complémentaires.
+                      </p>
+                    )}
                     <OptionCase
                       id="graphisme"
                       titre="Graphisme : conception, puis exécution"
@@ -161,6 +166,12 @@ export function EchafaudageOptionsPage() {
                       coche={options.graphisme}
                       onChange={(graphisme) => choisirOptions({ ...options, graphisme })}
                     />
+                    {options.graphisme && (
+                      <p role="note" className="ml-7 rounded-lg bg-slate-50 p-3 text-sm text-black">
+                        À l'étape suivante, vous pourrez décrire votre projet graphique et déposer les éléments
+                        graphiques dont vous disposez.
+                      </p>
+                    )}
                   </Groupe>
                 </div>
 

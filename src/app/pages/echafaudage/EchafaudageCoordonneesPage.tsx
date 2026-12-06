@@ -9,8 +9,10 @@ import { Label } from '../../components/ui/label';
 import { Textarea } from '../../components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../components/ui/select';
 import { submitDemandeEchafaudage } from '../../api/echafaudage';
+import { ApiError } from '../../api/client';
 import type { PatioChantier, PatioContact } from '../../api/ombrage';
 import { POSES, TOILES, euros, montantDispositif } from '../../lib/echafaudage';
+import { fichiersAEnvoyer, useDepotEchafaudage, viderDepot } from '../../lib/echafaudageDepot';
 import { metresCarres } from '../../lib/echafaudageModele';
 import { PAYS, POSTAL_CODE_FORMATS, useVillesParCodePostal } from '../../lib/postalLookup';
 import { useDevisEchafaudage } from '../../lib/useDevisEchafaudage';
@@ -27,12 +29,14 @@ const Obligatoire = () => (
 
 export function EchafaudageCoordonneesPage() {
   const navigate = useNavigate();
-  const { retour, selection, description, devis, erreur } = useDevisEchafaudage();
+  const { retour, selection, options, description, devis, erreur } = useDevisEchafaudage();
+  const { descriptionGraphique, descriptionProjet } = useDepotEchafaudage();
 
   const [contact, setContact] = useState<PatioContact>(CONTACT_VIDE);
   const [chantier, setChantier] = useState<PatioChantier>(CHANTIER_VIDE);
   const [envoi, setEnvoi] = useState<'idle' | 'en-cours' | 'envoye'>('idle');
   const [erreurEnvoi, setErreurEnvoi] = useState<string | null>(null);
+  const [nbFichiers, setNbFichiers] = useState(0);
 
   // La ville se remplit d'après le code postal, comme pour l'adresse de livraison.
   const { suggestions, chargement } = useVillesParCodePostal(chantier.pays, chantier.code_postal);
@@ -56,13 +60,28 @@ export function EchafaudageCoordonneesPage() {
     setEnvoi('en-cours');
     setErreurEnvoi(null);
     try {
-      await submitDemandeEchafaudage({ ...description, solution: pose.id, contact, chantier });
+      const aEnvoyer = fichiersAEnvoyer(options.graphisme);
+      await submitDemandeEchafaudage(
+        {
+          ...description,
+          solution: pose.id,
+          contact,
+          chantier,
+          description_graphique: options.graphisme ? descriptionGraphique : '',
+          description_projet: descriptionProjet,
+        },
+        aEnvoyer.map(({ categorie, file }) => ({ categorie, file })),
+      );
+      setNbFichiers(aEnvoyer.length);
+      viderDepot();
       setEnvoi('envoye');
       window.scrollTo({ top: 0 });
-    } catch {
+    } catch (e) {
       setEnvoi('idle');
       setErreurEnvoi(
-        "L'envoi de la demande a échoué. Vérifiez les champs et réessayez, ou écrivez-nous à info@urbanize.site.",
+        e instanceof ApiError && e.code === 'fichier_invalide'
+          ? `${e.message} Retirez le fichier concerné à l'étape précédente, ou écrivez-nous à info@urbanize.site.`
+          : "L'envoi de la demande a échoué. Vérifiez les champs et réessayez, ou écrivez-nous à info@urbanize.site.",
       );
     }
   };
@@ -96,6 +115,11 @@ export function EchafaudageCoordonneesPage() {
                   <p className="font-bold text-black mt-2">
                     Un représentant d'Urbanize vous contactera sous 48 h pour affiner votre demande.
                   </p>
+                  {nbFichiers > 0 && (
+                    <p className="text-sm text-gray-600 mt-2">
+                      {nbFichiers} fichier{nbFichiers > 1 ? 's' : ''} transmis avec votre demande.
+                    </p>
+                  )}
                   <p className="text-sm text-gray-600 mt-2">
                     Chantier : {chantier.adresse}
                     {chantier.complement ? `, ${chantier.complement}` : ''}, {chantier.code_postal} {chantier.ville}
@@ -106,9 +130,9 @@ export function EchafaudageCoordonneesPage() {
             ) : (
               <>
                 <div className="mb-8">
-                  <Button variant="outline" onClick={() => navigate('/habillage-urbain/echafaudages/options')}>
+                  <Button variant="outline" onClick={() => navigate('/habillage-urbain/echafaudages/informations')}>
                     <ArrowLeft className="w-4 h-4 mr-2" />
-                    Retour aux options
+                    Retour aux informations
                   </Button>
                 </div>
 

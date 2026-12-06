@@ -21,6 +21,7 @@ Disallow: /habillage-urbain/echafaudages/services
 Disallow: /habillage-urbain/echafaudages/description
 Disallow: /habillage-urbain/echafaudages/chiffrage
 Disallow: /habillage-urbain/echafaudages/options
+Disallow: /habillage-urbain/echafaudages/informations
 Disallow: /habillage-urbain/echafaudages/coordonnees
 Disallow: /bureau-d-etudes/resultats
 

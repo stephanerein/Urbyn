@@ -1,4 +1,5 @@
-import { apiFetch } from './client'
+import { getApiBase, resolveApiBase } from './apiBase'
+import { ApiError, apiFetch } from './client'
 import type { PoseId, ToileId } from '../lib/echafaudage'
 import type { PatioChantier, PatioContact } from './ombrage'
 
@@ -98,8 +99,44 @@ export function fetchDevisEchafaudage(description: DescriptionChiffrage): Promis
   return apiFetch('/api/v1/echafaudage/devis', { method: 'POST', body: JSON.stringify(description) })
 }
 
-export function submitDemandeEchafaudage(
-  demande: DescriptionChiffrage & { solution: PoseId; contact: PatioContact; chantier: PatioChantier },
-): Promise<{ id: number }> {
-  return apiFetch('/api/v1/echafaudage/demandes', { method: 'POST', body: JSON.stringify(demande) })
+export interface FichierDemande {
+  categorie: 'documents' | 'photo' | 'graphisme'
+  file: File
+}
+
+/** Envoie la demande de devis officiel avec les pièces déposées par le client. */
+export async function submitDemandeEchafaudage(
+  demande: DescriptionChiffrage & {
+    solution: PoseId
+    contact: PatioContact
+    chantier: PatioChantier
+    description_graphique: string
+    description_projet: string
+  },
+  fichiers: FichierDemande[],
+): Promise<{ id: number; fichiers: number }> {
+  const form = new FormData()
+  form.append('payload', JSON.stringify(demande))
+  for (const { categorie, file } of fichiers) {
+    form.append('fichiers', file, file.name)
+    form.append('categories', categorie)
+  }
+
+  // Pas de Content-Type explicite : le navigateur pose lui-même la frontière
+  // multipart, ce que apiFetch (JSON) empêcherait.
+  await resolveApiBase()
+  const response = await fetch(`${getApiBase()}/api/v1/echafaudage/demandes`, { method: 'POST', body: form })
+  if (!response.ok) {
+    let message = "L'envoi de la demande a échoué."
+    let code: string | undefined
+    try {
+      const body = await response.json()
+      if (body.detail?.message) message = body.detail.message
+      code = body.detail?.code
+    } catch {
+      /* réponse non JSON */
+    }
+    throw new ApiError(message, response.status, code)
+  }
+  return response.json()
 }
