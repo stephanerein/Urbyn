@@ -13,13 +13,11 @@ import { ChampNombre } from '../../components/echafaudage/ChampNombre';
 import { SurfacesPans } from '../../components/echafaudage/SurfacesPans';
 import { ModeleEchafaudage } from '../../components/echafaudage/ModeleEchafaudage';
 import { lireSelection } from '../../lib/echafaudage';
+import { piedsAccessibles } from '../../lib/echafaudagePieds';
 import {
   HAUTEUR_MAX_M,
   HAUTEUR_MIN_M,
   LINEAIRE_MAX_M,
-  NIVEAU_M,
-  PROFONDEUR_M,
-  TRAVEE_M,
   TRAVEE_MAX_M,
   TOILE_MIN_M,
   TRAVEE_MIN_M,
@@ -104,6 +102,9 @@ export function EchafaudageDescriptionPage() {
   const erreurHauteur =
     implantation.hauteur === null ? `Indiquez la hauteur maximale de l'échafaudage, comprise entre ${HAUTEUR_MIN_M} et ${HAUTEUR_MAX_M} m.` : null;
 
+  // Une toile qui démarre à 2 m ou plus laisse les pieds visibles : étape en plus.
+  const avecPieds = piedsAccessibles(implantation);
+
   const estimer = () => {
     setTentative(true);
     if (erreurLineaire || erreurHauteur) {
@@ -113,12 +114,12 @@ export function EchafaudageDescriptionPage() {
       if (!erreurLineaire) manque?.focus({ preventScroll: true });
       return;
     }
-    navigate('/habillage-urbain/echafaudages/chiffrage');
+    navigate(avecPieds ? '/habillage-urbain/echafaudages/pieds' : '/habillage-urbain/echafaudages/chiffrage');
   };
 
   const boutonEstimer = (taille: 'default' | 'lg') => (
     <Button onClick={estimer} size={taille} className="bg-black text-white hover:bg-gray-800">
-      Obtenir mon estimation
+      {avecPieds ? 'Continuer : les pieds' : 'Obtenir mon estimation'}
       <ArrowRight className="w-4 h-4 ml-2" />
     </Button>
   );
@@ -141,7 +142,7 @@ export function EchafaudageDescriptionPage() {
 
             <h1 className="text-3xl md:text-4xl font-bold mb-3 text-black">Décrivez votre échafaudage</h1>
             <p className="text-lg text-gray-600 mb-10 max-w-[70ch]">
-              Dessinez son linéaire vu de dessus, indiquez sa hauteur maximale : le modèle se construit en temps réel.
+              Tracez-le, puis indiquez sa hauteur : le modèle se construit en temps réel.
             </p>
 
             {/* Sur grand écran, le plan et le volume se lisent côte à côte */}
@@ -152,7 +153,6 @@ export function EchafaudageDescriptionPage() {
 
             {/* Les réglages du linéaire, sous le plan qu'ils décrivent */}
             <div className={PANNEAU}>
-              <h3 className="text-sm font-bold text-black mb-3">Réglages du linéaire</h3>
               <div className="max-w-[220px]">
                 <ChampNombre
                   id="largeur-travee"
@@ -163,20 +163,6 @@ export function EchafaudageDescriptionPage() {
                   onValider={(largeur) => appliquer(changerLargeurTravee(implantation, largeur))}
                 />
               </div>
-              <p className="text-xs text-gray-500 mt-1">
-                De {metres(TRAVEE_MIN_M)} à {metres(TRAVEE_MAX_M)}, {metres(TRAVEE_M)} par défaut. Quand un pan ne tombe
-                pas juste, une travée de complément le termine.
-              </p>
-              {liste.length > 0 && (
-                <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-black">
-                  {liste.map((s, i) => (
-                    <li key={i}>
-                      <span className="font-medium">Pan {i + 1} :</span> {libelleTravees(s.longueur, implantation.largeurTravee)}
-                    </li>
-                  ))}
-                </ul>
-              )}
-
               {/* Description des pans et options associées : repliées, le « + » les affiche */}
               <details className="group mt-3 border-t border-slate-200 pt-3">
                 <summary className="flex cursor-pointer list-none items-center gap-2 text-sm font-medium text-black [&::-webkit-details-marker]:hidden">
@@ -184,14 +170,18 @@ export function EchafaudageDescriptionPage() {
                   <Minus className="hidden h-4 w-4 group-open:block" aria-hidden="true" />
                   Détail des pans et options
                 </summary>
+                {liste.length > 0 && (
+                  <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-black">
+                    {liste.map((s, i) => (
+                      <li key={i}>
+                        <span className="font-medium">Pan {i + 1} :</span> {libelleTravees(s.longueur, implantation.largeurTravee)}
+                      </li>
+                    ))}
+                  </ul>
+                )}
                 <PansExpert implantation={implantation} onChange={appliquer} />
               </details>
             </div>
-            <p className="text-sm text-gray-600 mt-3 max-w-[80ch]">
-              Tracez n'importe quelle forme : décrochés, pans coupés, ou saisie pan par pan à partir de vos
-              relevés. Les points se calent tous les 50 cm ; décochez « Aligner sur la grille » pour
-              travailler à 10 cm près.
-            </p>
             {tentative && erreurLineaire && (
               <p role="alert" className="text-sm text-red-700 mt-3">{erreurLineaire}</p>
             )}
@@ -208,7 +198,6 @@ export function EchafaudageDescriptionPage() {
 
             {/* Les réglages, sous le modèle qui les montre : l'échafaudage d'un côté, la toile de l'autre */}
             <div className={PANNEAU}>
-              <h3 className="text-sm font-bold text-black mb-3">Réglages de l'échafaudage et de la toile</h3>
               <div className="grid gap-3 sm:grid-cols-2">
                 <fieldset className="rounded-md border border-slate-300 p-3">
                   <legend className="flex items-center gap-1.5 px-1 text-xs font-bold uppercase tracking-wide text-black">
@@ -234,7 +223,6 @@ export function EchafaudageDescriptionPage() {
                     valeur={implantation.reglageHaut}
                     onChange={(reglageHaut) => appliquer({ ...implantation, reglageHaut })}
                   />
-                  <p className="text-xs text-gray-500 mt-2">De {HAUTEUR_MIN_M} à {HAUTEUR_MAX_M} m.</p>
                 </fieldset>
                 <fieldset className="rounded-md border border-pink-300 p-3">
                   <legend className="flex items-center gap-1.5 px-1 text-xs font-bold uppercase tracking-wide text-black">
@@ -280,12 +268,8 @@ export function EchafaudageDescriptionPage() {
                 <p role="alert" className="text-sm text-red-700 mt-2">{erreurHauteur}</p>
               )}
               <p className="text-xs text-gray-500 mt-2">
-                Départ à 0 : la toile part du pied de l'échafaudage. Relevez-le pour laisser libre un passage ou une
-                vitrine ; pour certaines travées seulement, cliquez-les sur le modèle. Le départ plus la hauteur de la
-                toile ne dépassent jamais le haut de l'échafaudage
-                {implantation.hauteur !== null
-                  ? ` : départ de 0 à ${metres(departMax)}, la toile gardant ${metres(TOILE_MIN_M)} au moins.`
-                  : '.'}
+                Relevez le départ de la toile pour laisser libre un passage ou une vitrine. À partir de 2 m, vous pourrez
+                aussi habiller les pieds.
               </p>
               {implantation.reglageHaut === 'travee' && implantation.hauteur !== null && liste.length > 0 && (
                 <TableTravees face="haut" implantation={implantation} onChange={appliquer} />
@@ -308,19 +292,8 @@ export function EchafaudageDescriptionPage() {
             </div>
             </div>
 
-            <div>
-            <div className="mt-12 flex flex-wrap items-center justify-between gap-4 border-t border-slate-200 pt-8">
-              <p className="text-sm text-gray-600 max-w-[55ch]">
-                Étape suivante : l'estimation, établie d'après vos services et ces dimensions.
-              </p>
+            <div className="mt-12 flex justify-end border-t border-slate-200 pt-8">
               {boutonEstimer('lg')}
-            </div>
-
-            <p className="text-xs text-gray-500 mt-8 max-w-[90ch]">
-              Dimensions du schéma : niveaux de {metres(NIVEAU_M)}, profondeur de{' '}
-              {metres(PROFONDEUR_M)}. L'implantation réelle est fixée par l'échafaudeur et vérifiée lors du repérage.
-              {total > 0 ? ' La surface de toile additionne chaque travée, de son départ à son sommet.' : ''}
-            </p>
             </div>
           </div>
         </section>

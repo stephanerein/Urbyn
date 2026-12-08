@@ -1,3 +1,4 @@
+import type { PiedsDemande } from '../lib/echafaudagePieds'
 import { getApiBase, resolveApiBase } from './apiBase'
 import { ApiError, apiFetch } from './client'
 import type { PoseId, ToileId } from '../lib/echafaudage'
@@ -107,6 +108,7 @@ export interface FichierDemande {
 /** Envoie la demande de devis officiel avec les pièces déposées par le client. */
 export async function submitDemandeEchafaudage(
   demande: DescriptionChiffrage & {
+    pieds: PiedsDemande | null
     solution: PoseId
     contact: PatioContact
     chantier: PatioChantier

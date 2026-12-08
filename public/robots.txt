@@ -20,6 +20,7 @@ Disallow: /habillage-urbain/massifs-beton/resultats
 Disallow: /habillage-urbain/palissades/resultats
 Disallow: /habillage-urbain/echafaudages/services
 Disallow: /habillage-urbain/echafaudages/description
+Disallow: /habillage-urbain/echafaudages/pieds
 Disallow: /habillage-urbain/echafaudages/chiffrage
 Disallow: /habillage-urbain/echafaudages/options
 Disallow: /habillage-urbain/echafaudages/informations

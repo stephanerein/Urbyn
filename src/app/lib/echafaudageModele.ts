@@ -18,7 +18,32 @@ export interface PointPlan {
   sommetTravees?: Record<string, number>
   /** Segment retiré après ce point : le linéaire reprend au point suivant. */
   coupe?: boolean
+  /** Pieds posés sur le pan qui part de ce point. */
+  pieds?: Pied[]
+  /** Habillages qui réunissent deux pieds de ce pan. */
+  liaisons?: Liaison[]
 }
+
+/**
+ * Habillage qui réunit des pieds : le long d'une file de la distance d à la
+ * distance f, ou en travers, de la rue au bâtiment, à la distance d (f = d).
+ */
+export interface Liaison {
+  cote: 'rue' | 'batiment' | 'travers'
+  d: number
+  f: number
+  habillage: HabillagePieds
+}
+
+/** Un pied : sa file, sa distance depuis le début du pan, et son habillage. */
+export interface Pied {
+  file: 'rue' | 'batiment'
+  d: number
+  habillage?: HabillagePieds
+}
+
+/** Façon d'habiller les pieds laissés visibles sous la toile. */
+export type HabillagePieds = 'gainee' | 'chassis'
 
 /**
  * Ce qui se règle sur un élément de façade, mesuré depuis le sol : la hauteur de
@@ -42,6 +67,10 @@ export interface Implantation {
   reglageBas: Reglage
   /** Largeur des travées, indiquée par le client. */
   largeurTravee: number
+  /** Profondeur de l'échafaudage, de la file côté rue à celle côté bâtiment. */
+  profondeur: number
+  /** Le client a confirmé la profondeur : il peut alors placer les pieds. */
+  profondeurValidee: boolean
 }
 
 // Hypothèses du schéma de principe. L'implantation réelle est fixée par
@@ -53,7 +82,10 @@ export const TRAVEE_MAX_M = 5
 /** Reste trop étroit pour former une travée : la dernière l'absorbe. */
 const RELIQUAT_M = 0.3
 export const NIVEAU_M = 2
+/** Profondeur proposée par défaut. */
 export const PROFONDEUR_M = 0.73
+export const PROFONDEUR_MIN_M = 0.5
+export const PROFONDEUR_MAX_M = 2
 
 export const HAUTEUR_MIN_M = 2
 export const HAUTEUR_MAX_M = 40
@@ -78,6 +110,8 @@ export const IMPLANTATION_VIDE: Implantation = {
   reglageHaut: 'uniforme',
   reglageBas: 'uniforme',
   largeurTravee: TRAVEE_M,
+  profondeur: PROFONDEUR_M,
+  profondeurValidee: false,
 }
 
 export const arrondiGrille = (v: number, pas = PAS_GRILLE_M) => Number((Math.round(v / pas) * pas).toFixed(2))
@@ -120,7 +154,7 @@ export function supprimerSegment(points: PointPlan[], i: number): PointPlan[] {
   if (!points[i + 1]) return points
   // Le segment disparu, ses réglages aussi.
   const sans = points.map((p, k) =>
-    k === i ? { ...p, coupe: true, h: undefined, travees: undefined, b: undefined, basTravees: undefined, t: undefined, sommetTravees: undefined } : p,
+    k === i ? { ...p, coupe: true, h: undefined, travees: undefined, b: undefined, basTravees: undefined, t: undefined, sommetTravees: undefined, pieds: undefined, liaisons: undefined } : p,
   )
   return assembler(parties(sans), false)
 }
@@ -234,7 +268,10 @@ export function versBatiment(a: PointPlan, b: PointPlan, cote: 1 | -1): PointPla
  * File intérieure (côté bâtiment) : le linéaire décalé de la profondeur, avec
  * les angles raccordés en onglet.
  */
-export function fileInterieure({ points }: Pick<Implantation, 'points'>): PointPlan[] {
+export function fileInterieure({
+  points,
+  profondeur = PROFONDEUR_M,
+}: Pick<Implantation, 'points'> & { profondeur?: number }): PointPlan[] {
   const n = points.length
   if (n < 2) return []
   const cote = coteBatiment(points)
@@ -246,9 +283,24 @@ export function fileInterieure({ points }: Pick<Implantation, 'points'>): PointP
     const somme = { x: a.x + b.x, y: a.y + b.y }
     const produit = 1 + a.x * b.x + a.y * b.y
     // Angle très fermé : on évite que l'onglet parte à l'infini.
-    const k = PROFONDEUR_M / Math.max(produit, 0.35)
+    const k = profondeur / Math.max(produit, 0.35)
     return { x: p.x + somme.x * k, y: p.y + somme.y * k }
   })
+}
+
+/**
+ * Point de la file intérieure d'équerre avec la file côté rue, à la distance d du
+ * début du pan (a → b), ia et ib étant les angles intérieurs. Les extrémités se
+ * font face d'angle à angle.
+ */
+export function enFace(a: PointPlan, b: PointPlan, ia: PointPlan, ib: PointPlan, d: number): PointPlan {
+  const l = distance(a, b)
+  if (d <= 1e-6) return ia
+  if (d >= l - 1e-6) return ib
+  const u = { x: (b.x - a.x) / l, y: (b.y - a.y) / l }
+  // Écart entre les deux files : la part de a → ia perpendiculaire au pan.
+  const le = (ia.x - a.x) * u.x + (ia.y - a.y) * u.y
+  return { x: ia.x + u.x * (d - le), y: ia.y + u.y * (d - le) }
 }
 
 /** Vrai si le point k suit le segment partant de i, sans interruption. */
@@ -339,6 +391,11 @@ export function lireImplantation(): Implantation {
           : TRAVEE_M,
       points,
       hauteur: hauteurValide ? s.hauteur : null,
+      profondeur:
+        typeof s.profondeur === 'number' && s.profondeur >= PROFONDEUR_MIN_M && s.profondeur <= PROFONDEUR_MAX_M
+          ? s.profondeur
+          : PROFONDEUR_M,
+      profondeurValidee: s.profondeurValidee === true,
     }
   } catch {
     return IMPLANTATION_VIDE

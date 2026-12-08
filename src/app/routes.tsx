@@ -12,6 +12,7 @@ import { PatioCoordonneesPage } from './pages/ombrage/PatioCoordonneesPage';
 import { EchafaudagePresentationPage } from './pages/echafaudage/EchafaudagePresentationPage';
 import { EchafaudageServicesPage } from './pages/echafaudage/EchafaudageServicesPage';
 import { EchafaudageDescriptionPage } from './pages/echafaudage/EchafaudageDescriptionPage';
+import { EchafaudagePiedsPage } from './pages/echafaudage/EchafaudagePiedsPage';
 import { EchafaudageChiffragePage } from './pages/echafaudage/EchafaudageChiffragePage';
 import { EchafaudageOptionsPage } from './pages/echafaudage/EchafaudageOptionsPage';
 import { EchafaudageInformationsPage } from './pages/echafaudage/EchafaudageInformationsPage';
@@ -144,6 +145,7 @@ export function AppRoutes() {
       <Route path="/habillage-urbain/echafaudages" element={<EchafaudagePresentationPage />} />
       <Route path="/habillage-urbain/echafaudages/services" element={<EchafaudageServicesPage />} />
       <Route path="/habillage-urbain/echafaudages/description" element={<EchafaudageDescriptionPage />} />
+      <Route path="/habillage-urbain/echafaudages/pieds" element={<EchafaudagePiedsPage />} />
       <Route path="/habillage-urbain/echafaudages/chiffrage" element={<EchafaudageChiffragePage />} />
       <Route path="/habillage-urbain/echafaudages/options" element={<EchafaudageOptionsPage />} />
       <Route path="/habillage-urbain/echafaudages/informations" element={<EchafaudageInformationsPage />} />

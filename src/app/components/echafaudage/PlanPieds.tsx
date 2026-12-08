@@ -1,0 +1,473 @@
+import { useEffect, useRef, useState } from 'react';
+import {
+  departsPan,
+  enFace,
+  fileInterieure,
+  largeursTravees,
+  metres,
+  segments,
+  PROFONDEUR_MAX_M,
+  PROFONDEUR_MIN_M,
+  type HabillagePieds,
+  type Implantation,
+  type PointPlan,
+} from '../../lib/echafaudageModele';
+import {
+  DEPART_PIEDS_M,
+  HABILLAGES,
+  accrocher,
+  chemin,
+  libelleEmplacement,
+  posable,
+  type Emplacement,
+  type Lien,
+} from '../../lib/echafaudagePieds';
+import { ChampNombre } from './ChampNombre';
+import { SymbolePied } from './SymbolePied';
+import { TraitLiaison } from './TraitLiaison';
+
+const MARGE_PX = 104;
+const MARGE_Y_PX = 56;
+/** Cote de profondeur : son retrait au-delà du pan 1, et la taille de son champ. */
+const COTE_RETRAIT_PX = 24;
+const CHAMP_LARGEUR_PX = 112;
+const CHAMP_HAUTEUR_PX = 66;
+const HAUTEUR_MIN_PX = 220;
+const HAUTEUR_MAX_PX = 560;
+/** Hauteur disponible dans le cadre, bordures déduites. */
+const HAUTEUR_UTILE_PX = HAUTEUR_MAX_PX - 4;
+/** Écart minimal entre les deux files à l'écran, pour les viser sans se tromper. */
+const FILES_PX = 26;
+/** Au-delà de cette distance de l'échafaudage, un clic ne pose rien. */
+const PORTEE_PX = 14;
+
+type Position = { pan: number; d: number };
+
+/**
+ * Échafaudage vu de dessus, à l'échelle pour que les pieds des deux files restent
+ * d'équerre. La profondeur se saisit sur sa cote, à la périphérie. On clique là
+ * où se trouve un pied ; on le fait glisser pour le déplacer. Avec un habillage
+ * sélectionné, on tire d'un pied à un autre pour les réunir.
+ */
+export function PlanPieds({
+  implantation,
+  liste,
+  intervalles,
+  placement,
+  choisi,
+  outil,
+  cible,
+  glisseHabillage,
+  onPlacer,
+  onChoisir,
+  onDeplacer,
+  onRetirer,
+  onHabiller,
+  onLien,
+  onRelier,
+  onProfondeur,
+}: {
+  implantation: Implantation;
+  liste: Emplacement[];
+  intervalles: Lien[];
+  /** Faux tant que la profondeur n'est pas validée : on ne pose pas encore de pied. */
+  placement: boolean;
+  /** Pied dont la distance est affichée sous le plan. */
+  choisi: string | null;
+  /** Habillage sélectionné : les clics habillent et réunissent. */
+  outil: HabillagePieds | null;
+  /** Pied ou intervalle survolé pendant qu'on fait glisser un habillage. */
+  cible: string | null;
+  glisseHabillage: boolean;
+  onPlacer: (pan: number, d: number) => void;
+  onChoisir: (emplacement: Emplacement) => void;
+  onDeplacer: (emplacement: Emplacement, pan: number, d: number) => void;
+  onRetirer: (emplacement: Emplacement) => void;
+  onHabiller: (emplacement: Emplacement) => void;
+  onLien: (lien: Lien) => void;
+  onRelier: (de: Emplacement, a: Emplacement) => void;
+  onProfondeur: (profondeur: number) => void;
+}) {
+  const cadre = useRef<HTMLDivElement>(null);
+  const [largeur, setLargeur] = useState(900);
+  /** Position sous la souris, où un clic poserait un pied. */
+  const [survol, setSurvol] = useState<Position | null>(null);
+  /** Geste en cours depuis un pied : déplacement, ou liaison vers un autre. */
+  const [tire, setTire] = useState<{ de: Emplacement; x: number; y: number; vers: Emplacement | null; ou: Position | null } | null>(null);
+  const appui = useRef<{ de: Emplacement; x: number; y: number; deplace: boolean } | null>(null);
+  /** Le clic qui suit un geste ne doit pas agir. */
+  const ignorerClic = useRef(false);
+
+  useEffect(() => {
+    const element = cadre.current;
+    if (!element) return;
+    const observateur = new ResizeObserver(() => setLargeur(element.clientWidth));
+    observateur.observe(element);
+    return () => observateur.disconnect();
+  }, []);
+
+  const pans = segments(implantation);
+  const interieure = fileInterieure(implantation);
+  const emprise = pans.flatMap((s) => [s.a, s.b, interieure[s.i], interieure[s.i + 1]]);
+  const xs = emprise.map((p) => p.x);
+  const ys = emprise.map((p) => p.y);
+  const etendueX = Math.max(...xs) - Math.min(...xs);
+  const etendueY = Math.max(...ys) - Math.min(...ys);
+  // La cote de profondeur sort du dessin dans le prolongement du pan 1 : on lui
+  // réserve la place de ce côté-là.
+  const premier = pans[0];
+  const hors = {
+    x: (premier.a.x - premier.b.x) / (premier.longueur || 1),
+    y: (premier.a.y - premier.b.y) / (premier.longueur || 1),
+  };
+  const placeX = COTE_RETRAIT_PX + CHAMP_LARGEUR_PX + 16;
+  const placeY = COTE_RETRAIT_PX + CHAMP_HAUTEUR_PX + 16;
+  const marge = {
+    gauche: hors.x < -0.3 ? placeX : MARGE_PX,
+    droite: hors.x > 0.3 ? placeX : MARGE_PX,
+    haut: hors.y < -0.3 ? placeY : MARGE_Y_PX,
+    bas: hors.y > 0.3 ? placeY : MARGE_Y_PX,
+  };
+  const echelle = Math.max(
+    FILES_PX / implantation.profondeur,
+    Math.min(
+      (largeur - marge.gauche - marge.droite) / Math.max(etendueX, 1),
+      (HAUTEUR_UTILE_PX - marge.haut - marge.bas) / Math.max(etendueY, 1),
+    ),
+  );
+  const utileX = etendueX * echelle + marge.gauche + marge.droite;
+  const utileY = etendueY * echelle + marge.haut + marge.bas;
+  const large = Math.max(largeur - 4, utileX);
+  const hauteur = Math.max(HAUTEUR_MIN_PX, utileY);
+  // Quelques pixels de marge qui dépassent ne cachent rien de l'échafaudage.
+  const deborde = large > largeur + 24 || hauteur > HAUTEUR_UTILE_PX + 0.5;
+
+  const px = (p: PointPlan) => ({
+    x: (large - utileX) / 2 + marge.gauche + (p.x - Math.min(...xs)) * echelle,
+    y: (hauteur - utileY) / 2 + marge.haut + (p.y - Math.min(...ys)) * echelle,
+  });
+  const entre = (a: PointPlan, b: PointPlan, t: number) => px({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+  const rayon = Math.min(8, Math.max(5, implantation.profondeur * echelle * 0.4));
+
+  /** Points d'écran d'une paire de pieds à une position donnée. */
+  const paireEn = ({ pan, d }: Position) => {
+    const s = pans[pan];
+    return {
+      rue: entre(s.a, s.b, d / (s.longueur || 1)),
+      mur: px(enFace(s.a, s.b, interieure[s.i], interieure[s.i + 1], d)),
+    };
+  };
+  /** Vecteur unitaire, à l'écran, du bâtiment vers la rue pour un pan. */
+  const versRue = (pan: number) => {
+    const { rue, mur } = paireEn({ pan, d: pans[pan].longueur / 2 });
+    const l = Math.hypot(rue.x - mur.x, rue.y - mur.y) || 1;
+    return { x: (rue.x - mur.x) / l, y: (rue.y - mur.y) / l };
+  };
+
+  /** Pan et distance désignés par un point d'écran, s'il est sur l'échafaudage. */
+  const viser = (clientX: number, clientY: number, dessin: Element): Position | null => {
+    const boite = dessin.getBoundingClientRect();
+    const p = { x: clientX - boite.left, y: clientY - boite.top };
+    let meilleur: { pan: number; d: number; ecart: number } | null = null;
+    pans.forEach((s, pan) => {
+      const a = px(s.a);
+      const b = px(s.b);
+      const l = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+      const le = ((p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)) / l;
+      const n = versRue(pan);
+      const vers = -((p.x - a.x) * n.x + (p.y - a.y) * n.y);
+      const ecart = Math.hypot(Math.max(0, -le, le - l), Math.max(0, -vers, vers - implantation.profondeur * echelle));
+      if (ecart <= PORTEE_PX && (!meilleur || ecart < meilleur.ecart)) meilleur = { pan, d: le / echelle, ecart };
+    });
+    const trouve = meilleur as { pan: number; d: number } | null;
+    if (!trouve) return null;
+    const d = accrocher(implantation, trouve.pan, trouve.d);
+    return posable(implantation, trouve.pan, d) ? { pan: trouve.pan, d } : null;
+  };
+
+  // Cote de la profondeur : lignes de rappel depuis les deux files, flèche entre
+  // elles, champ au-delà.
+  const vers = { x: -versRue(0).x, y: -versRue(0).y };
+  const boutRue = px(premier.a);
+  const boutMur = { x: boutRue.x + vers.x * implantation.profondeur * echelle, y: boutRue.y + vers.y * implantation.profondeur * echelle };
+  const auDela = (p: { x: number; y: number }, d: number) => ({ x: p.x + hors.x * d, y: p.y + hors.y * d });
+  const devant = auDela(boutRue, COTE_RETRAIT_PX);
+  const derriere = auDela(boutMur, COTE_RETRAIT_PX);
+  const ancre = auDela({ x: (devant.x + derriere.x) / 2, y: (devant.y + derriere.y) / 2 }, 10);
+  /** Pointe de flèche de la cote, en p, dirigée selon le sens donné. */
+  const fleche = (p: { x: number; y: number }, sens: 1 | -1) => {
+    const x = p.x - vers.x * 6 * sens;
+    const y = p.y - vers.y * 6 * sens;
+    return `${p.x},${p.y} ${x - vers.y * 3.5},${y + vers.x * 3.5} ${x + vers.y * 3.5},${y - vers.x * 3.5}`;
+  };
+
+  const fantome = tire?.ou ?? (placement && !outil && !tire && !glisseHabillage ? survol : null);
+
+  /** Distance d'un pied depuis le début de son pan, écrite côté rue. */
+  const cote = (position: Position, accent = false, ligne = 0) => {
+    const { rue } = paireEn(position);
+    const n = versRue(position.pan);
+    const lateral = Math.abs(n.x) > 0.5;
+    const retrait = rayon + (lateral ? 9 : 14 + ligne * 12);
+    return (
+      <text
+        key={`${position.pan}-${position.d}`}
+        x={rue.x + n.x * retrait}
+        y={rue.y + n.y * retrait}
+        textAnchor={lateral ? (n.x > 0 ? 'start' : 'end') : 'middle'}
+        dominantBaseline="central"
+        fontSize={11}
+        fontWeight={accent ? 700 : 400}
+        fill={accent ? '#db2777' : '#475569'}
+        stroke="#ffffff"
+        strokeWidth={3}
+        paintOrder="stroke"
+        pointerEvents="none"
+      >
+        {metres(Number(position.d.toFixed(2)))}
+      </text>
+    );
+  };
+
+  return (
+    <>
+      <div ref={cadre} className="overflow-auto rounded-lg border-2 border-slate-200 bg-white" style={{ maxHeight: HAUTEUR_MAX_PX }}>
+        <div className="relative" style={{ width: large, height: hauteur }}>
+          <svg
+            width={large}
+            height={hauteur}
+            role="group"
+            aria-label="Échafaudage vu de dessus : placez les pieds"
+            className={`block select-none ${fantome ? 'cursor-copy' : ''}`}
+            onPointerMove={(e) => {
+              if (e.pointerType === 'mouse' && !appui.current) setSurvol(viser(e.clientX, e.clientY, e.currentTarget));
+            }}
+            onPointerLeave={() => setSurvol(null)}
+            onClick={(e) => {
+              if (!placement || outil || (e.target as Element).closest('[role="button"]')) return;
+              const position = viser(e.clientX, e.clientY, e.currentTarget);
+              if (position) onPlacer(position.pan, position.d);
+            }}
+          >
+            {pans.map((s, pan) => {
+              const departs = departsPan(implantation, pan);
+              let cumul = 0;
+              const separations = [0, ...largeursTravees(s.longueur, implantation.largeurTravee).map((l) => (cumul += l))];
+              const bords = separations.map((d) => paireEn({ pan, d }));
+              const a = px(s.a);
+              const b = px(s.b);
+              const c = px(interieure[s.i + 1]);
+              const d = px(interieure[s.i]);
+              // Libellé du pan côté rue, au-delà des distances des pieds.
+              const milieu = entre(s.a, s.b, 0.5);
+              const n = versRue(pan);
+              const lateral = Math.abs(n.x) > 0.5;
+              const x = milieu.x + n.x * (lateral ? 58 : 48);
+              return (
+                <g key={s.i}>
+                  {departs.map((depart, k) => (
+                    <polygon
+                      key={k}
+                      points={[bords[k].rue, bords[k + 1].rue, bords[k + 1].mur, bords[k].mur].map((p) => `${p.x},${p.y}`).join(' ')}
+                      fill={depart >= DEPART_PIEDS_M - 1e-6 ? '#fce7f3' : '#f1f5f9'}
+                    />
+                  ))}
+                  <line x1={d.x} y1={d.y} x2={c.x} y2={c.y} stroke="#94a3b8" strokeWidth={2} />
+                  <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="#0f172a" strokeWidth={3} strokeLinecap="round" />
+                  <text x={x} y={lateral ? milieu.y - 7 : milieu.y + n.y * 48} textAnchor={lateral ? (n.x > 0 ? 'start' : 'end') : 'middle'} dominantBaseline="central" fontSize={12} fontWeight={600} fill="#0f172a">
+                    {lateral ? (
+                      <>
+                        <tspan x={x}>Pan {pan + 1}</tspan>
+                        <tspan x={x} dy={14} fontWeight={400}>{metres(Number(s.longueur.toFixed(2)))}</tspan>
+                      </>
+                    ) : (
+                      `Pan ${pan + 1} · ${metres(Number(s.longueur.toFixed(2)))}`
+                    )}
+                  </text>
+                </g>
+              );
+            })}
+
+            <g pointerEvents="none" aria-hidden="true">
+              {[boutRue, boutMur].map((bout, i) => {
+                const de = auDela(bout, rayon + 3);
+                const a = auDela(bout, COTE_RETRAIT_PX + 5);
+                return <line key={i} x1={de.x} y1={de.y} x2={a.x} y2={a.y} stroke="#0f172a" strokeWidth={1} />;
+              })}
+              <line x1={devant.x} y1={devant.y} x2={derriere.x} y2={derriere.y} stroke="#0f172a" strokeWidth={1.2} />
+              <polygon points={fleche(devant, -1)} fill="#0f172a" />
+              <polygon points={fleche(derriere, 1)} fill="#0f172a" />
+            </g>
+
+            {/* Intervalles entre pieds : habillage tendu, ou place libre où en tendre un */}
+            {intervalles.map((lien) => {
+              const u = px(lien.de);
+              const v = px(lien.a);
+              if (!lien.habillage && !outil && !glisseHabillage) return null;
+              const titre = HABILLAGES.find((h) => h.id === lien.habillage)?.titre;
+              const nom = `Entre ${libelleEmplacement(lien.de)} et ${libelleEmplacement(lien.a)}`;
+              return (
+                <g
+                  key={lien.cle}
+                  role="button"
+                  tabIndex={0}
+                  aria-label={titre ? `${nom} : ${titre} (retirer)` : `${nom} : relier`}
+                  className="cursor-pointer focus:outline-none [&:focus-visible>line:first-child]:stroke-pink-300"
+                  onClick={() => onLien(lien)}
+                  onKeyDown={(e) => {
+                    if (e.key !== 'Enter' && e.key !== ' ') return;
+                    e.preventDefault();
+                    onLien(lien);
+                  }}
+                >
+                  <line data-lien={lien.cle} x1={u.x} y1={u.y} x2={v.x} y2={v.y} stroke={cible === lien.cle ? '#fbcfe8' : 'transparent'} strokeWidth={16} />
+                  {lien.habillage ? (
+                    <TraitLiaison habillage={lien.habillage} x1={u.x} y1={u.y} x2={v.x} y2={v.y} epaisseur={rayon * 1.2} />
+                  ) : (
+                    <line x1={u.x} y1={u.y} x2={v.x} y2={v.y} stroke="#db2777" strokeWidth={1.5} strokeDasharray="4 4" opacity={0.6} />
+                  )}
+                </g>
+              );
+            })}
+
+            {/* Distances des pieds posés ; les voisines passent sur une seconde ligne */}
+            {pans.map((s, pan) => {
+              const lateral = Math.abs(versRue(pan).x) > 0.5;
+              const ecart = lateral ? 14 : 38;
+              const derniers = lateral ? [-Infinity] : [-Infinity, -Infinity];
+              return liste
+                .filter((e) => e.file === 'rue')
+                .flatMap((e) => e.refs.filter((r) => r.pan === pan).map((r) => r.d))
+                .sort((a, b) => a - b)
+                .map((d) => {
+                  const ligne = derniers.findIndex((dernier) => (d - dernier) * echelle >= ecart);
+                  if (d < 0.01 || ligne < 0) return null;
+                  derniers[ligne] = d;
+                  return cote({ pan, d }, false, ligne);
+                });
+            })}
+
+            {fantome && (
+              <g pointerEvents="none" opacity={0.55}>
+                {Object.values(paireEn(fantome)).map((p, i) => (
+                  <rect key={i} x={p.x - rayon} y={p.y - rayon} width={rayon * 2} height={rayon * 2} rx={2} fill="#db2777" />
+                ))}
+              </g>
+            )}
+            {fantome && cote(fantome, true)}
+
+            {tire && !tire.ou && outil && (
+              <line
+                x1={px(tire.de).x}
+                y1={px(tire.de).y}
+                x2={tire.vers ? px(tire.vers).x : tire.x}
+                y2={tire.vers ? px(tire.vers).y : tire.y}
+                stroke="#db2777"
+                strokeWidth={3}
+                strokeDasharray="6 4"
+                pointerEvents="none"
+              />
+            )}
+
+            {liste.map((emplacement, rang) => {
+              const p = px(emplacement);
+              const habit = HABILLAGES.find((h) => h.id === emplacement.habillage)?.titre;
+              return (
+                <g
+                  key={`${emplacement.file}-${rang}`}
+                  data-emplacement={emplacement.cle}
+                  role="button"
+                  tabIndex={0}
+                  aria-pressed={choisi === emplacement.cle}
+                  aria-label={`${libelleEmplacement(emplacement)}${habit ? `, ${habit}` : ''}${
+                    outil ? ' (habiller)' : ' : flèches pour déplacer, Suppr pour retirer'
+                  }`}
+                  className={`focus:outline-none [&:focus-visible>circle:first-child]:stroke-pink-500 ${outil ? 'cursor-pointer' : 'cursor-grab'}`}
+                  onClick={() => {
+                    if (ignorerClic.current) ignorerClic.current = false;
+                    else if (outil) onHabiller(emplacement);
+                    else onChoisir(emplacement);
+                  }}
+                  onPointerDown={(e) => {
+                    if (e.button !== 0) return;
+                    ignorerClic.current = false;
+                    appui.current = { de: emplacement, x: e.clientX, y: e.clientY, deplace: false };
+                    e.currentTarget.setPointerCapture(e.pointerId);
+                  }}
+                  onPointerMove={(e) => {
+                    const depart = appui.current;
+                    if (!depart) return;
+                    if (!depart.deplace && Math.hypot(e.clientX - depart.x, e.clientY - depart.y) < 5) return;
+                    depart.deplace = true;
+                    const dessin = e.currentTarget.ownerSVGElement!;
+                    const boite = dessin.getBoundingClientRect();
+                    const x = e.clientX - boite.left;
+                    const y = e.clientY - boite.top;
+                    const vise = outil
+                      ? liste.find((a) => Math.hypot(px(a).x - x, px(a).y - y) <= rayon + 8 && chemin(intervalles, depart.de, a).length > 0)
+                      : undefined;
+                    setTire({ de: depart.de, x, y, vers: vise ?? null, ou: outil ? null : viser(e.clientX, e.clientY, dessin) });
+                  }}
+                  onPointerUp={() => {
+                    if (appui.current?.deplace) {
+                      ignorerClic.current = true;
+                      if (tire?.vers) onRelier(tire.de, tire.vers);
+                      if (tire?.ou) onDeplacer(tire.de, tire.ou.pan, tire.ou.d);
+                    }
+                    appui.current = null;
+                    setTire(null);
+                  }}
+                  onPointerCancel={() => {
+                    appui.current = null;
+                    setTire(null);
+                  }}
+                  onKeyDown={(e) => {
+                    const { pan, d } = emplacement.refs[0];
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      if (outil) onHabiller(emplacement);
+                      else onChoisir(emplacement);
+                    } else if (e.key === 'Delete' || e.key === 'Backspace') {
+                      e.preventDefault();
+                      onRetirer(emplacement);
+                    } else if (e.key.startsWith('Arrow')) {
+                      e.preventDefault();
+                      const pas = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 0.1 : -0.1;
+                      onDeplacer(emplacement, pan, Number(Math.min(pans[pan].longueur, Math.max(0, d + pas)).toFixed(2)));
+                    }
+                  }}
+                >
+                  <circle cx={p.x} cy={p.y} r={rayon + 2} fill="transparent" strokeWidth={2} />
+                  {(cible === emplacement.cle || choisi === emplacement.cle) && (
+                    <circle cx={p.x} cy={p.y} r={rayon + 6} fill="#fbcfe8" stroke="#db2777" strokeWidth={2} />
+                  )}
+                  <SymbolePied habillage={emplacement.habillage} x={p.x} y={p.y} r={rayon} />
+                </g>
+              );
+            })}
+          </svg>
+          <div
+            className="absolute rounded-md border border-slate-900 bg-white p-1.5 shadow-sm"
+            style={{
+              width: CHAMP_LARGEUR_PX,
+              left: ancre.x,
+              top: ancre.y,
+              transform: `translate(${-50 + 50 * hors.x}%, ${-50 + 50 * hors.y}%)`,
+            }}
+          >
+            <ChampNombre
+              id="profondeur"
+              libelle="Profondeur (m)"
+              valeur={implantation.profondeur}
+              min={PROFONDEUR_MIN_M}
+              max={PROFONDEUR_MAX_M}
+              borne
+              onValider={onProfondeur}
+            />
+          </div>
+        </div>
+      </div>
+      {deborde && <p className="mt-2 text-xs font-medium text-black">Faites défiler le plan pour voir tout l'échafaudage.</p>}
+    </>
+  );
+}

@@ -12,13 +12,14 @@ import { POSES, TOILES } from '../../lib/echafaudage';
 import { fichiersAEnvoyer, useDepotEchafaudage, viderDepot } from '../../lib/echafaudageDepot';
 import { metresCarres } from '../../lib/echafaudageModele';
 import { useDevisEchafaudage } from '../../lib/useDevisEchafaudage';
+import { resumeHabillage } from '../../lib/echafaudagePieds';
 
 // Dernière étape du parcours échafaudage : les coordonnées du client et
 // l'adresse du chantier, pour établir le devis officiel.
 
 export function EchafaudageCoordonneesPage() {
   const navigate = useNavigate();
-  const { retour, selection, options, description, devis, erreur } = useDevisEchafaudage();
+  const { retour, selection, options, description, pieds, devis, erreur } = useDevisEchafaudage();
   const { descriptionGraphique, descriptionProjet } = useDepotEchafaudage();
 
   const [contact, setContact] = useState<PatioContact>(CONTACT_VIDE);
@@ -45,6 +46,7 @@ export function EchafaudageCoordonneesPage() {
       await submitDemandeEchafaudage(
         {
           ...description,
+          pieds,
           solution: pose.id,
           contact,
           chantier,
@@ -133,6 +135,7 @@ export function EchafaudageCoordonneesPage() {
                         {solution.dispositif.boisage && <li>• Boisage</li>}
                         {solution.total.ferme && <li>• Prise en charge globale par Urbanize</li>}
                         {selection.demandeEnseigne && <li>• Demande d'enseigne temporaire</li>}
+                        {resumeHabillage(pieds) && <li>• Habillage des pieds, à définir avec vous : {resumeHabillage(pieds)}</li>}
                         {solution.accompagnement.a_chiffrer.length > 0 && (
                           <li>• À définir avec vous : {solution.accompagnement.a_chiffrer.join(', ').toLowerCase()}</li>
                         )}

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { fetchDevisEchafaudage, type DescriptionChiffrage, type DevisEchafaudage } from '../api/echafaudage'
 import { lireOptionsChiffrage, lireSelection, type OptionsChiffrage, type SelectionEchafaudage } from './echafaudage'
 import { implantationChiffrable, lireImplantation, toilesPourChiffrage } from './echafaudageModele'
+import { piedsPourDemande } from './echafaudagePieds'
 
 /**
  * Saisie du client et devis calculé par le serveur pour son échafaudage.
@@ -11,6 +12,8 @@ import { implantationChiffrable, lireImplantation, toilesPourChiffrage } from '.
 export function useDevisEchafaudage({ sansPriseEnCharge = false } = {}) {
   const implantation = useMemo(lireImplantation, [])
   const toiles = useMemo(() => toilesPourChiffrage(implantation), [implantation])
+  // Hors chiffrage : les pieds accompagnent la demande sans entrer dans les montants.
+  const pieds = useMemo(() => piedsPourDemande(implantation), [implantation])
   const [selection, setSelection] = useState<SelectionEchafaudage>(lireSelection)
   const [options, setOptions] = useState<OptionsChiffrage>(lireOptionsChiffrage)
 
@@ -20,7 +23,10 @@ export function useDevisEchafaudage({ sansPriseEnCharge = false } = {}) {
       ? '/habillage-urbain/echafaudages/services'
       : !implantationChiffrable(implantation) || toiles.length === 0
         ? '/habillage-urbain/echafaudages/description'
-        : null
+        : // Sous une toile haute, les pieds doivent être placés avant d'estimer.
+          pieds && (!implantation.profondeurValidee || pieds.positions.length === 0)
+          ? '/habillage-urbain/echafaudages/pieds'
+          : null
 
   const description: DescriptionChiffrage | null = useMemo(
     () =>
@@ -66,5 +72,5 @@ export function useDevisEchafaudage({ sansPriseEnCharge = false } = {}) {
     }
   }, [description])
 
-  return { retour, selection, setSelection, options, setOptions, description, devis, erreur, calcul }
+  return { retour, selection, setSelection, options, setOptions, description, pieds, devis, erreur, calcul }
 }

@@ -4,6 +4,7 @@ import {
   NIVEAU_M,
   borner,
   departsPan,
+  enFace,
   fileInterieure,
   largeursTravees,
   reperesTravees,
@@ -196,7 +197,8 @@ export function ModeleEchafaudage({
       const n = hauteurs.length;
       const reperes = reperesTravees(s.longueur, vu.largeurTravee);
       const rue = reperes.map((t) => entre(s.a, s.b, t));
-      const mur = reperes.map((t) => entre(ia, ib, t));
+      // Les montants intérieurs font face aux montants côté rue.
+      const mur = reperes.map((t) => enFace(s.a, s.b, ia, ib, t * s.longueur));
       // Un montant monte jusqu'au sommet le plus haut de ses travées voisines.
       const voisines = (k: number) => [k - 1, k].filter((t) => t >= 0 && t < n);
       const tete = Array.from({ length: n + 1 }, (_, k) => Math.max(...voisines(k).map((t) => hauteurs[t])));
