@@ -430,7 +430,6 @@ export function TotemProductDetailPage() {
         produit: product.product_name.replace(/^totem\s+/i, ''),
         quantite: quantity,
         loyerMensuelUnitaire,
-        livraisonHT: shippingHT,
         installationHT: installFee,
         totemsDejaAuPanier: cartTotemQty,
         retour: `${window.location.pathname}${window.location.search}`,

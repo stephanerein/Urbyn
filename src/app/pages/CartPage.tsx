@@ -17,11 +17,11 @@ import {
 } from '../lib/massifShipping';
 import {
   TOTEM_TRUCK_CAPACITY,
-  computeTotemShippingByOrigin,
   countTotemUnits,
   resolveTotemRoadDistanceKm,
   totemTruckDedicatedLabel,
 } from '../lib/totemShipping';
+import { useLivraisonTotems } from '../lib/useLivraisonTotems';
 import {
   totemVolumeDiscountAmount,
   totemVolumeDiscountPercentLabel,
@@ -291,15 +291,7 @@ export function CartPage() {
     [massifRoute, savedDeliveryAddress?.postalCode, savedDeliveryAddress?.country],
   );
 
-  const totemShipping = useMemo(
-    () =>
-      computeTotemShippingByOrigin(
-        totemItems,
-        savedDeliveryAddress?.postalCode,
-        savedDeliveryAddress?.country || 'France',
-      ),
-    [totemItems, savedDeliveryAddress?.postalCode, savedDeliveryAddress?.country],
-  );
+  const totemShipping = useLivraisonTotems(totemItems, savedDeliveryAddress);
 
   const massifFees = computeMassifServiceFees(massifItems);
   const massifInstallFee = massifFees.installation;
@@ -452,7 +444,7 @@ export function CartPage() {
                             )}
                             {item.details?.reglement === 'mise-a-disposition' ? (
                               <p className="text-xs text-gray-600 mt-0.5">
-                                Mise à disposition : {(item.details.loyerMensuelUnitaire * item.quantity).toLocaleString('fr-FR', { maximumFractionDigits: 2 })}€/mois pendant {item.details.dureeMois} mois
+                                Mise à disposition : {(item.details.loyerMensuelUnitaire * item.quantity).toLocaleString('fr-FR', { maximumFractionDigits: 2 })}€ HT/mois pendant {item.details.dureeMois} mois
                               </p>
                             ) : (
                               <p className="text-xs text-gray-400 mt-0.5">{item.price.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}€ HT / unité</p>
@@ -1021,9 +1013,9 @@ export function CartPage() {
                 </div>
                 {mensualiteTotale > 0 && (
                   <div className="flex justify-between text-gray-700 pt-1">
-                    <span>Puis, mise à disposition</span>
-                    <span>
-                      {mensualiteTotale.toLocaleString('fr-FR', { maximumFractionDigits: 2 })}€/mois × {dureeMiseADisposition} mois
+                    <span>Puis</span>
+                    <span className="whitespace-nowrap">
+                      {mensualiteTotale.toLocaleString('fr-FR', { maximumFractionDigits: 2 })}€ HT/mois × {dureeMiseADisposition} mois
                     </span>
                   </div>
                 )}

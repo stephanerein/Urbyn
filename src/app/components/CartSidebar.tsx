@@ -29,7 +29,10 @@ export function CartSidebar({ isOpen, onClose }: CartSidebarProps) {
 
   const count = lastAddedItems.length;
   const hasTotemItems = lastAddedItems.some(item => item.details?.itemType === 'totem');
-  const lastTotemIndex = lastAddedItems.findLastIndex(item => item.details?.itemType === 'totem');
+  const lastTotemIndex = lastAddedItems.reduce(
+    (dernier, item, i) => (item.details?.itemType === 'totem' ? i : dernier),
+    -1,
+  );
 
   return (
     <div
@@ -73,7 +76,7 @@ export function CartSidebar({ isOpen, onClose }: CartSidebarProps) {
                     <p className="text-xs text-gray-600 mt-0.5">Quantité : {item.quantity}</p>
                     {item.details?.reglement === 'mise-a-disposition' ? (
                       <p className="text-sm font-bold text-black mt-2">
-                        Mise à disposition : {(item.details.loyerMensuelUnitaire * item.quantity).toLocaleString('fr-FR', { maximumFractionDigits: 2 })} €/mois pendant {item.details.dureeMois} mois
+                        Mise à disposition : {(item.details.loyerMensuelUnitaire * item.quantity).toLocaleString('fr-FR', { maximumFractionDigits: 2 })} € HT/mois pendant {item.details.dureeMois} mois
                       </p>
                     ) : (
                     <p className="text-sm font-bold text-black mt-2">

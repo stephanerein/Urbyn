@@ -65,6 +65,7 @@ export interface AdminCompanyDetail {
   vat_rate: number | null
   is_verified: boolean
   cgv_accepted: boolean
+  abonne: boolean
   created_at: string
   updated_at: string
   addresses: {

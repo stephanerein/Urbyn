@@ -18,7 +18,6 @@ export interface CommandeTotemEnAttente {
   quantite: number
   /** Loyer mensuel d'un totem (€ HT). */
   loyerMensuelUnitaire: number
-  livraisonHT: number
   installationHT: number
   /** Totems déjà au panier, pour la remise volume. */
   totemsDejaAuPanier: number

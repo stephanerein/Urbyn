@@ -135,7 +135,7 @@ export function DeliveryForm({ config, onSubmit, onBack }: DeliveryFormProps) {
   const calculateMinDays = (): number => {
     // Vérifier si au moins un matériau est du dibond
     const hasDibond = config.materials?.some(mat => 
-      mat.type === 'dibond' || mat.type === 'dibond_antigraffiti'
+      mat.type === 'dibond'
     );
 
     if (hasDibond) {

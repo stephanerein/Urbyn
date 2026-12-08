@@ -103,6 +103,10 @@ export function MassifResults({ config, onReset }: MassifResultsProps) {
 
   const [deliveryDate, setDeliveryDate] = useState<Date | undefined>(undefined);
 
+  const handleCompanySelect = (company: { name: string; siret: string; address: ContactInfo['address'] }) => {
+    setContactInfo((prev) => ({ ...prev, company: company.name, siret: company.siret, address: company.address }));
+  };
+
   const getMinDeliveryDate = () => {
     const date = new Date();
     date.setHours(0, 0, 0, 0);

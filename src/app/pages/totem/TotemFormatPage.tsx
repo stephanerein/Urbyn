@@ -158,11 +158,11 @@ export function TotemFormatPage() {
                     alt={format.label}
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform"
                   />
-                  <div className="absolute top-4 right-4 bg-white px-3 py-1 rounded-full border-2 border-black">
+                  <div className="absolute top-4 right-4 bg-white px-3 py-1 rounded-2xl border-2 border-black text-right">
                     <span className="font-bold text-sm text-black">
                       À partir de {totemCatalogEntryPrice(format.price)}€ HT
                       {loyerMensuelTotem('Caisson Bois', format.dimensions) !== null && (
-                        <> ou {loyerMensuelTotem('Caisson Bois', format.dimensions)}€/mois</>
+                        <span className="block whitespace-nowrap">ou {loyerMensuelTotem('Caisson Bois', format.dimensions)}€ HT/mois</span>
                       )}
                     </span>
                   </div>
@@ -186,7 +186,7 @@ export function TotemFormatPage() {
                 <div className="p-4">
                   <h3 className="text-lg font-bold text-black flex items-center gap-2 group-hover:underline">
                     {format.label}
-                    {format.popular && (
+                    {'popular' in format && format.popular && (
                       <span className="bg-black text-white text-xs px-2 py-0.5 rounded-full">Populaire</span>
                     )}
                   </h3>

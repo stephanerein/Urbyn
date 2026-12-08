@@ -16,9 +16,19 @@ import {
   oublierCommandeTotem,
   type ModeReglementTotem,
 } from '../../lib/totemReglement'
+import { useLivraisonTotems } from '../../lib/useLivraisonTotems'
 
 // Étape intermédiaire après « Estimer ma commande » : acquisition ou mise à disposition.
 // Le choix est obligatoire : rien n'est ajouté au panier tant que l'utilisateur n'a pas tranché.
+
+function lireAdresseLivraison(): { postalCode?: string; city?: string; country?: string } | null {
+  try {
+    const brut = localStorage.getItem('deliveryAddress') ?? localStorage.getItem('deliveryInfo')
+    return brut ? JSON.parse(brut) : null
+  } catch {
+    return null
+  }
+}
 
 const euros = (v: number) =>
   `${v.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`
@@ -41,6 +51,12 @@ export function TotemReglementPage() {
   const commande = useMemo(lireCommandeTotem, [])
   const [mode, setMode] = useState<ModeReglementTotem | null>(null)
   const [tentative, setTentative] = useState(false)
+  // Même adresse et même calcul de livraison que le panier.
+  const adresse = useMemo(lireAdresseLivraison, [])
+  const livraison = useLivraisonTotems(
+    [...items, ...(commande?.lignes.filter((l) => l.id === commande.totemId) ?? [])],
+    adresse,
+  )
 
   if (!commande) return <Navigate to="/habillage-urbain/totems" replace />
 
@@ -58,7 +74,7 @@ export function TotemReglementPage() {
   const lestsHT = lests.reduce((s, l) => s + l.price * l.quantity, 0)
   const nbLests = lests.reduce((s, l) => s + l.quantity, 0)
 
-  const communAPayer = panneauxHT + commande.livraisonHT + lestsHT + commande.installationHT
+  const communAPayer = panneauxHT + livraison.shippingTotal + lestsHT + commande.installationHT
   const totalAcquisition = totemsHT + communAPayer
   const mensualite = commande.loyerMensuelUnitaire * commande.quantite
 
@@ -68,7 +84,7 @@ export function TotemReglementPage() {
       {nbPanneaux > 0 && (
         <Ligne libelle={`Panneaux imprimés (${nbPanneaux})`} valeur={euros(panneauxHT)} />
       )}
-      <Ligne libelle="Livraison" valeur={euros(commande.livraisonHT)} />
+      <Ligne libelle="Livraison" valeur={livraison.enCours ? 'Calcul…' : euros(livraison.shippingTotal)} />
       {nbLests > 0 && <Ligne libelle={`Lestage (${nbLests})`} valeur={euros(lestsHT)} />}
       {commande.installationHT > 0 && <Ligne libelle="Installation" valeur={euros(commande.installationHT)} />}
     </>
@@ -76,7 +92,7 @@ export function TotemReglementPage() {
 
   const valider = () => {
     setTentative(true)
-    if (!mode) return
+    if (!mode || livraison.enCours) return
     addItems(lignesPourMode(commande, mode))
     oublierCommandeTotem()
     closeSidebar()
@@ -115,12 +131,12 @@ export function TotemReglementPage() {
     <div className="mt-auto pt-4">
       <div className="border-t border-slate-200 pt-4">
         <p className="text-sm text-gray-600">À payer maintenant</p>
-        <p className="text-2xl font-bold text-black">{euros(montant)} HT</p>
+        <p className="text-2xl font-bold text-black">{livraison.enCours ? 'Calcul…' : `${euros(montant)} HT`}</p>
         {/* Même hauteur dans les deux cartes, pour aligner les totaux. */}
         <p className="mt-1 min-h-6 text-base font-bold text-black">
           {mensuel !== undefined && (
             <>
-              puis {mensuel.toLocaleString('fr-FR', { maximumFractionDigits: 2 })} €/mois pendant{' '}
+              puis {mensuel.toLocaleString('fr-FR', { maximumFractionDigits: 2 })} € HT/mois pendant{' '}
               {DUREE_MISE_A_DISPOSITION_MOIS} mois
             </>
           )}

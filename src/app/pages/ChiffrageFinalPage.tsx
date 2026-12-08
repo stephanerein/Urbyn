@@ -23,11 +23,11 @@ import {
 } from '../lib/massifShipping';
 import {
   TOTEM_TRUCK_CAPACITY,
-  computeTotemShippingByOrigin,
   countTotemUnits,
   resolveTotemRoadDistanceKm,
   totemTruckDedicatedLabel,
 } from '../lib/totemShipping';
+import { useLivraisonTotems } from '../lib/useLivraisonTotems';
 import {
   totemVolumeDiscountAmount,
   totemVolumeDiscountPercentLabel,
@@ -41,7 +41,7 @@ import { createClientOrder, type ClientOrderDetail } from '../api/orders';
 import { cartLinesFromItems, pricingContextFromSession } from '../lib/orderPricing';
 import { quoteCart, type CartOrigin } from '../api/pricing';
 
-interface DeliveryAddress {
+type DeliveryAddress = {
   company?: string;
   street: string;
   street2?: string;
@@ -49,7 +49,8 @@ interface DeliveryAddress {
   city: string;
   country: string;
   specialInstructions?: string;
-}
+  coordinates?: { lat: number; lng: number };
+};
 
 interface ContactForm {
   firstName: string;
@@ -352,15 +353,7 @@ export function ChiffrageFinalPage() {
   const hasTotem = totemQty > 0;
   const totemInstallFee = hasTotem && isTotemInstallationSelected() ? TOTEM_INSTALLATION_EUR : 0;
 
-  const totemShipping = useMemo(
-    () =>
-      computeTotemShippingByOrigin(
-        items,
-        deliveryAddress?.postalCode,
-        deliveryAddress?.country || 'France',
-      ),
-    [items, deliveryAddress?.postalCode, deliveryAddress?.country, totemRoadKm],
-  );
+  const totemShipping = useLivraisonTotems(items, deliveryAddress);
 
   const panelItemsCount = items.filter((i) => i.details?.itemType === 'panels').length;
   const hasPanelsOnly = panelItemsCount > 0 && !hasTotem;
