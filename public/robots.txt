@@ -14,6 +14,7 @@ Disallow: /paiement
 Disallow: /login
 Disallow: /partner/
 Disallow: /habillage-urbain/totems/resultats
+Disallow: /habillage-urbain/totems/mode-de-reglement
 Disallow: /habillage-urbain/totems/conformite/resultats
 Disallow: /habillage-urbain/massifs-beton/resultats
 Disallow: /habillage-urbain/palissades/resultats

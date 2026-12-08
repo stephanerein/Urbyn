@@ -12,6 +12,7 @@ import {
   type TotemFamily,
 } from '../../api/totem'
 import { totemCatalogEntryPrice } from '../../lib/totemDiscount'
+import { loyerMensuelTotem } from '../../lib/totemLoyer'
 
 function familyImage(name: string): string {
   const n = name.toLowerCase()
@@ -106,6 +107,9 @@ export function TotemAcquisitionPage() {
                     <div className="absolute top-4 right-4 bg-white px-3 py-1 rounded-full border-2 border-black">
                       <span className="font-bold text-sm text-black">
                         À partir de {formatPriceEur(totemCatalogEntryPrice(family.min_price))}€ HT
+                        {loyerMensuelTotem(family.name, family.min_dimensions_label) !== null && (
+                          <> ou {formatPriceEur(loyerMensuelTotem(family.name, family.min_dimensions_label)!)}€/mois</>
+                        )}
                       </span>
                     </div>
                   </div>

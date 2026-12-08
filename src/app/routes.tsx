@@ -36,6 +36,7 @@ import { TotemAcquisitionPage } from './pages/totem/TotemAcquisitionPage';
 import { TotemLocationPage } from './pages/totem/TotemLocationPage';
 import { TotemFamilyProductsPage } from './pages/totem/TotemFamilyProductsPage';
 import { TotemProductDetailPage } from './pages/totem/TotemProductDetailPage';
+import { TotemReglementPage } from './pages/totem/TotemReglementPage';
 import { TotemFormatPage } from './pages/totem/TotemFormatPage';
 import { TotemComparePage } from './pages/totem/TotemComparePage';
 import { TotemConfigPage } from './pages/totem/TotemConfigPage';
@@ -169,6 +170,7 @@ export function AppRoutes() {
       <Route path="/habillage-urbain/totems/:offer/famille/:familyId" element={<TotemFamilyProductsPage />} />
       <Route path="/habillage-urbain/totems/:offer/comparer" element={<TotemComparePage />} />
       <Route path="/habillage-urbain/totems/:offer/produit/:productId" element={<TotemProductDetailPage />} />
+      <Route path="/habillage-urbain/totems/mode-de-reglement" element={<TotemReglementPage />} />
       <Route path="/habillage-urbain/totems/caisson-bois/format" element={<TotemFormatPage />} />
       <Route path="/habillage-urbain/totems/caisson-bois/comparer" element={<TotemComparePage />} />
       <Route path="/habillage-urbain/totems/caisson-bois/:format" element={<TotemConfigPage />} />

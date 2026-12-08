@@ -71,11 +71,17 @@ export function CartSidebar({ isOpen, onClose }: CartSidebarProps) {
                       <p className="text-xs text-gray-600 mt-0.5">{item.details.supplierName}</p>
                     ) : null}
                     <p className="text-xs text-gray-600 mt-0.5">Quantité : {item.quantity}</p>
+                    {item.details?.reglement === 'mise-a-disposition' ? (
+                      <p className="text-sm font-bold text-black mt-2">
+                        Mise à disposition : {(item.details.loyerMensuelUnitaire * item.quantity).toLocaleString('fr-FR', { maximumFractionDigits: 2 })} €/mois pendant {item.details.dureeMois} mois
+                      </p>
+                    ) : (
                     <p className="text-sm font-bold text-black mt-2">
                       {typeof item.details?.addedTotal === 'number'
                         ? `${item.details.addedTotal.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`
                         : `${(item.price * item.quantity).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}€ HT`}
                     </p>
+                    )}
                     {typeof item.details?.addedTotal === 'number' ? (
                       <p className="text-[11px] text-gray-500">ajouté au panier</p>
                     ) : null}

@@ -7,6 +7,7 @@ import { Check, GitCompare } from 'lucide-react';
 import { ImageWithFallback } from '../../components/figma/ImageWithFallback';
 import { useCart } from '../../context/CartContext';
 import { totemCatalogEntryPrice } from '../../lib/totemDiscount';
+import { loyerMensuelTotem } from '../../lib/totemLoyer';
 
 const CAISSON_FORMATS = {
   '80': {
@@ -160,6 +161,9 @@ export function TotemFormatPage() {
                   <div className="absolute top-4 right-4 bg-white px-3 py-1 rounded-full border-2 border-black">
                     <span className="font-bold text-sm text-black">
                       À partir de {totemCatalogEntryPrice(format.price)}€ HT
+                      {loyerMensuelTotem('Caisson Bois', format.dimensions) !== null && (
+                        <> ou {loyerMensuelTotem('Caisson Bois', format.dimensions)}€/mois</>
+                      )}
                     </span>
                   </div>
                   {isConfigured && !compareMode && (

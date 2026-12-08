@@ -16,7 +16,12 @@ import {
 import { ProgressSteps } from '../../components/ProgressSteps'
 import { FicheTechniqueButton } from '../../components/FicheTechniqueButton'
 import { ImageWithFallback } from '../../components/figma/ImageWithFallback'
-import { useCart } from '../../context/CartContext'
+import { useCart, type CartItem } from '../../context/CartContext'
+import { loyerMensuelProduit } from '../../lib/totemLoyer'
+import {
+  CHEMIN_REGLEMENT_TOTEM,
+  memoriserCommandeTotem,
+} from '../../lib/totemReglement'
 import { usePostalCities } from '../../lib/postalCities'
 import {
   imgCaissonBois80,
@@ -104,6 +109,11 @@ export function TotemProductDetailPage() {
   const [error, setError] = useState<string | null>(null)
 
   const [quantity, setQuantity] = useState(1)
+  // Saisie brute : le champ peut être vide le temps de taper une nouvelle quantité.
+  const [quantityInput, setQuantityInput] = useState('1')
+  useEffect(() => {
+    setQuantityInput((saisie) => (parseInt(saisie, 10) === quantity ? saisie : String(quantity)))
+  }, [quantity])
   const [panelsEnabled, setPanelsEnabled] = useState(false)
   const [panelsQuantity, setPanelsQuantity] = useState(1)
   const [panelsInputValue, setPanelsInputValue] = useState('1')
@@ -290,20 +300,22 @@ export function TotemProductDetailPage() {
   const shippingHT = deliveryInfoValidated ? totemShipping.shippingTotal : 0
   const grandTotalHT = productsHT + shippingHT + installFee
 
-  const handleAddToCart = (supplier?: {
+  type OffreRetenue = {
     tva: string
     name: string
     unitPrice: number
     addedTotal: number
-  }) => {
-    if (!product) return
+  }
+
+  const construireLignes = (supplier?: OffreRetenue): { lignes: CartItem[]; totemId: string } | null => {
+    if (!product) return null
     const panelPrice = computeTotemPanelPrintPrice(product)
     const panelSize = product.panel_format || '—'
     const label = product.product_name.replace(/^totem\s+/i, '')
     const unitPrice = supplier?.unitPrice ?? product.price
     const totemId = `totem-product-${product.product_id}`
 
-    const batch = [
+    const batch: CartItem[] = [
       {
         id: totemId,
         type: 'totem' as const,
@@ -352,14 +364,23 @@ export function TotemProductDetailPage() {
           ]
         : []),
     ]
-    addItems(batch)
+    return { lignes: batch, totemId }
+  }
 
+  const memoriserLivraison = () => {
     localStorage.setItem(
       'deliveryInfo',
       JSON.stringify({ postalCode: deliveryPostalCode, city: deliveryCity, country: deliveryCountry }),
     )
     localStorage.setItem('shippingCostTotem', String(totemShipping.shippingTotal))
     localStorage.setItem('totemShippingBreakdown', JSON.stringify(totemShipping))
+  }
+
+  const handleAddToCart = (supplier?: OffreRetenue) => {
+    const commande = construireLignes(supplier)
+    if (!commande) return
+    addItems(commande.lignes)
+    memoriserLivraison()
   }
 
   const handleEstimate = async () => {
@@ -388,14 +409,36 @@ export function TotemProductDetailPage() {
     }
   }
 
-  const handlePickOffer = (offer: PricingOffer) => {
+  const handlePickOffer = (offreChoisie: PricingOffer) => {
     setEstimateOpen(false)
-    handleAddToCart({
-      tva: offer.supplier_tva,
-      name: offer.supplier_name,
-      unitPrice: offer.unit_price,
-      addedTotal: offer.added_total,
-    })
+    const retenue: OffreRetenue = {
+      tva: offreChoisie.supplier_tva,
+      name: offreChoisie.supplier_name,
+      unitPrice: offreChoisie.unit_price,
+      addedTotal: offreChoisie.added_total,
+    }
+    const loyerMensuelUnitaire = product
+      ? loyerMensuelProduit(product.product_name, product.dimensions_label)
+      : null
+    const commande = construireLignes(retenue)
+    // Acquisition avec loyer connu : l'utilisateur choisit son mode de règlement avant le panier.
+    if (commande && product && offer.toLowerCase() === 'acquisition' && loyerMensuelUnitaire !== null) {
+      memoriserLivraison()
+      memoriserCommandeTotem({
+        lignes: commande.lignes,
+        totemId: commande.totemId,
+        produit: product.product_name.replace(/^totem\s+/i, ''),
+        quantite: quantity,
+        loyerMensuelUnitaire,
+        livraisonHT: shippingHT,
+        installationHT: installFee,
+        totemsDejaAuPanier: cartTotemQty,
+        retour: `${window.location.pathname}${window.location.search}`,
+      })
+      navigate(CHEMIN_REGLEMENT_TOTEM)
+      return
+    }
+    handleAddToCart(retenue)
     setQuantity(1)
   }
 
@@ -518,10 +561,15 @@ export function TotemProductDetailPage() {
                     <Input
                       type="number"
                       min="1"
-                      value={quantity}
-                      onChange={(e) =>
-                        setQuantity(Math.max(1, parseInt(e.target.value) || 1))
-                      }
+                      inputMode="numeric"
+                      value={quantityInput}
+                      onChange={(e) => {
+                        const saisie = e.target.value
+                        setQuantityInput(saisie)
+                        const valeur = parseInt(saisie, 10)
+                        if (Number.isFinite(valeur) && valeur >= 1) setQuantity(valeur)
+                      }}
+                      onBlur={() => setQuantityInput(String(quantity))}
                       className="border border-gray-300 text-black"
                     />
                     <div

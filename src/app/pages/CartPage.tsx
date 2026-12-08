@@ -352,6 +352,12 @@ export function CartPage() {
     productsHT + energySurcharge + shippingCost + massifDechargementFee + massifInstallFee + totemInstallFee;
   const tva      = totalHT * 0.2;
   const totalTTC = totalHT * 1.2;
+  const lignesMiseADisposition = totemItems.filter((i) => i.details?.reglement === 'mise-a-disposition');
+  const mensualiteTotale = lignesMiseADisposition.reduce(
+    (s, i) => s + (i.details.loyerMensuelUnitaire ?? 0) * i.quantity,
+    0,
+  );
+  const dureeMiseADisposition = lignesMiseADisposition[0]?.details?.dureeMois;
 
   if (items.length === 0) {
     return (
@@ -444,7 +450,13 @@ export function CartPage() {
                             {item.details?.format && (
                               <p className="text-xs text-gray-500 mt-0.5">Format : {item.details.format} cm</p>
                             )}
-                            <p className="text-xs text-gray-400 mt-0.5">{item.price.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}€ HT / unité</p>
+                            {item.details?.reglement === 'mise-a-disposition' ? (
+                              <p className="text-xs text-gray-600 mt-0.5">
+                                Mise à disposition : {(item.details.loyerMensuelUnitaire * item.quantity).toLocaleString('fr-FR', { maximumFractionDigits: 2 })}€/mois pendant {item.details.dureeMois} mois
+                              </p>
+                            ) : (
+                              <p className="text-xs text-gray-400 mt-0.5">{item.price.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}€ HT / unité</p>
+                            )}
                             <div className="mt-3">
                               <QuantityControl value={item.quantity} onChange={v => updateQuantity(item.id, v)} />
                             </div>
@@ -836,7 +848,11 @@ export function CartPage() {
                   <div key={item.id} className="space-y-1">
                     <div className="flex justify-between text-gray-700">
                       <span className="truncate pr-2">{item.name} ×{item.quantity}</span>
-                      <span className="flex-shrink-0">{(item.price * item.quantity).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}€</span>
+                      <span className="flex-shrink-0">
+                        {item.details?.reglement === 'mise-a-disposition'
+                          ? 'Mise à disposition'
+                          : `${(item.price * item.quantity).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}€`}
+                      </span>
                     </div>
                     {balastsForTotem(item.id).map((b) => (
                       <div key={b.id} className="flex justify-between text-green-700 font-medium pl-3">
@@ -1003,6 +1019,14 @@ export function CartPage() {
                   <span>Total TTC</span>
                   <span>{totalTTC.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}€</span>
                 </div>
+                {mensualiteTotale > 0 && (
+                  <div className="flex justify-between text-gray-700 pt-1">
+                    <span>Puis, mise à disposition</span>
+                    <span>
+                      {mensualiteTotale.toLocaleString('fr-FR', { maximumFractionDigits: 2 })}€/mois × {dureeMiseADisposition} mois
+                    </span>
+                  </div>
+                )}
               </div>
 
               <div className="mt-6 space-y-3">
