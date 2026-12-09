@@ -27,13 +27,19 @@ pnpm-debug.log*
 coverage/
 *.lcov
 
+# Playwright : fichiers temporaires du MCP et sorties des audits UX/UI
+.playwright-mcp/
+audit-ux/sorties/
+
 # OS / IDE
 .DS_Store
 Thumbs.db
 .idea/
 .vscode/*
 !.vscode/extensions.json
-.claude/
+# Claude Code : paramètres locaux ignorés, Skills et référentiels versionnés
+.claude/*
+!.claude/skills/
 *.swp
 *.swo
 *~
