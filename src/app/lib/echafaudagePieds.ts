@@ -244,10 +244,10 @@ export function placerPied(
   return { ...implantation, points }
 }
 
-/** Retire un pied et celui d'en face. */
-export function retirerPied(implantation: Implantation, pied: Emplacement): Implantation {
+/** Retire un pied, ou, avec seul = false, la paire : le pied et celui d'en face. */
+export function retirerPied(implantation: Implantation, pied: Emplacement, seul = false): Implantation {
   const liste = emplacements(implantation)
-  const retires = paire(liste, pied)
+  const retires = seul ? [pied] : paire(liste, pied)
   const cles = new Set(retires.map((e) => e.cle))
   const touchees = liens(implantation, liste).filter((l) => l.habillage && (cles.has(l.de.cle) || cles.has(l.a.cle)))
   let suite = implantation
@@ -261,6 +261,19 @@ export function retirerPied(implantation: Implantation, pied: Emplacement): Impl
     if (lien.cote === 'travers' || !traverse) suite = couvrir(suite, lien, null)
   }
   return ecrirePieds(suite, retires, null)
+}
+
+/** Vrai si le pied a son vis-à-vis, de l'autre côté de l'échafaudage. */
+export const aSonVisAVis = (liste: Emplacement[], pied: Emplacement) => paire(liste, pied).some((e) => e.file !== pied.file)
+
+/** Repose le pied d'en face d'un pied resté seul. */
+export function completerPaire(implantation: Implantation, pied: Emplacement): Implantation {
+  if (aSonVisAVis(emplacements(implantation), pied)) return implantation
+  const { point, d } = pied.refs[0]
+  const autre = pied.file === 'rue' ? 'batiment' : 'rue'
+  const points = [...implantation.points]
+  points[point] = { ...points[point], pieds: [...(points[point].pieds ?? []), { file: autre, d: Number(d.toFixed(3)) }] }
+  return { ...implantation, points }
 }
 
 /** Déplace un pied et celui d'en face ; leurs habillages les suivent. */

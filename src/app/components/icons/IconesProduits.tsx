@@ -38,3 +38,12 @@ export const PanneauChantierIcon = createLucideIcon('PanneauChantier', [
   ['path', { d: 'M7 8h10', key: 'ligne-1' }],
   ['path', { d: 'M7 11.5h6', key: 'ligne-2' }],
 ]);
+
+/** Barrière de chantier : cadre à barreaux verticaux posé sur deux pieds. */
+export const BarriereChantierIcon = createLucideIcon('BarriereChantier', [
+  ['rect', { x: '3', y: '6', width: '18', height: '11', rx: '1', key: 'cadre' }],
+  ['path', { d: 'M7.5 6v11', key: 'barreau-1' }],
+  ['path', { d: 'M12 6v11', key: 'barreau-2' }],
+  ['path', { d: 'M16.5 6v11', key: 'barreau-3' }],
+  ['path', { d: 'M5 17l-2 3.5M19 17l2 3.5', key: 'pieds' }],
+]);

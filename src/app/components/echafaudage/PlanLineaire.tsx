@@ -57,6 +57,9 @@ interface Vue {
   l: number;
 }
 
+/** Mémorise, pour la session, le choix d'alignement à 45° et 90°. */
+const CLE_ALIGNEMENT = 'echafaudagePlanAlignement';
+
 /** Aligne le nouveau point à 45° ou 90° du précédent. */
 function aligner(precedent: PointPlan, p: PointPlan, grille: number): PointPlan {
   const pas = Math.PI / 4;
@@ -133,8 +136,25 @@ export function PlanLineaire({
   const { points } = implantation;
   const poser = (suivants: PointPlan[]) => onChange({ ...implantation, points: suivants });
   const svg = useRef<SVGSVGElement>(null);
-  /** Angles libres par défaut ; l'alignement se coche dans l'encart du plan. */
-  const [alignement, setAlignement] = useState(false);
+  /**
+   * Alignement à 45° et 90° activé à la première arrivée ; le choix de
+   * l'utilisateur est ensuite conservé pour la session (retour sur la page).
+   */
+  const [alignement, setAlignementEtat] = useState<boolean>(() => {
+    try {
+      return sessionStorage.getItem(CLE_ALIGNEMENT) !== 'non';
+    } catch {
+      return true;
+    }
+  });
+  const setAlignement = (actif: boolean) => {
+    setAlignementEtat(actif);
+    try {
+      sessionStorage.setItem(CLE_ALIGNEMENT, actif ? 'oui' : 'non');
+    } catch {
+      /* stockage indisponible : le choix ne vaut que pour cet affichage */
+    }
+  };
   /** Aimantation des points sur la grille de 50 cm, décochable dans l'encart du plan. */
   const [surGrille, setSurGrille] = useState(true);
   const [choisi, setChoisi] = useState<number | null>(null);

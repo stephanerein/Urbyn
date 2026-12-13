@@ -7,6 +7,7 @@ import { Button } from '../../components/ui/button';
 import { ChampNombre } from '../../components/echafaudage/ChampNombre';
 import { PaletteHabillage } from '../../components/echafaudage/PaletteHabillage';
 import { PlanPieds } from '../../components/echafaudage/PlanPieds';
+import { CurseurProfondeur } from '../../components/echafaudage/ProfondeurGamme';
 import { lireSelection } from '../../lib/echafaudage';
 import {
   ecrireImplantation,
@@ -19,7 +20,9 @@ import {
 } from '../../lib/echafaudageModele';
 import {
   FILES,
+  aSonVisAVis,
   chemin,
+  completerPaire,
   delier,
   deplacerPied,
   emplacementLibre,
@@ -86,8 +89,9 @@ export function EchafaudagePiedsPage() {
     appliquer(deplacerPied(implantation, pied, pan, d));
     setVise({ pan, d, file: pied.file });
   };
-  const retirer = (pied: Emplacement) => {
-    appliquer(retirerPied(implantation, pied));
+  /** Retire ce seul pied (le vis-à-vis reste), ou la paire avec seul = false. */
+  const retirer = (pied: Emplacement, seul = true) => {
+    appliquer(retirerPied(implantation, pied, seul));
     setVise(null);
   };
 
@@ -124,17 +128,30 @@ export function EchafaudagePiedsPage() {
               Votre toile démarre à 2 m ou plus : indiquez la profondeur de l'échafaudage, puis où se trouvent ses pieds.
             </p>
 
-            {validee ? (
-              <>
-                <p className="mb-4 flex items-center gap-2 text-sm text-black">
+            <h2 className="text-xl font-bold text-black mb-1">1. La profondeur de l'échafaudage</h2>
+            <p className="text-sm text-gray-600 mb-3">
+              La zone grisée du plan est l'espace occupé par l'échafaudage. Choisissez la gamme et réglez la profondeur dans la colonne à gauche du plan.
+            </p>
+            <div className="mb-6">
+              {validee ? (
+                <p className="flex items-center gap-2 text-sm font-medium text-black">
                   <Check className="h-4 w-4" aria-hidden="true" />
-                  <span className="font-bold">1. Profondeur : {metres(implantation.profondeur)}</span>
-                  <span className="text-gray-500">modifiable sur la cote du plan</span>
+                  Profondeur validée : {metres(implantation.profondeur)}
                 </p>
+              ) : (
+                <Button className="bg-black text-white hover:bg-gray-800" onClick={() => appliquer({ ...implantation, profondeurValidee: true })}>
+                  <Check className="w-4 h-4 mr-2" />
+                  Valider la profondeur
+                </Button>
+              )}
+            </div>
+
+            {validee && (
+              <>
                 <h2 className="text-xl font-bold text-black mb-1">2. La position des pieds</h2>
                 <p className="text-sm text-gray-600 mb-3">
                   Cliquez là où se trouve un pied : celui d'en face est posé avec lui. Faites-le glisser pour le déplacer, cliquez
-                  dessus pour saisir sa distance.
+                  dessus pour saisir sa distance ou le retirer.
                 </p>
                 <div className="mb-3 flex flex-wrap items-center gap-2">
                   <Button variant="outline" size="sm" disabled={!libre} onClick={() => {
@@ -154,11 +171,6 @@ export function EchafaudagePiedsPage() {
                   </p>
                 </div>
               </>
-            ) : (
-              <>
-                <h2 className="text-xl font-bold text-black mb-1">1. La profondeur de l'échafaudage</h2>
-                <p className="text-sm text-gray-600 mb-3">Saisissez-la sur la cote du plan, puis validez pour placer les pieds.</p>
-              </>
             )}
 
             <PlanPieds
@@ -166,6 +178,7 @@ export function EchafaudagePiedsPage() {
               liste={liste}
               intervalles={intervalles}
               placement={validee}
+              curseur={<CurseurProfondeur implantation={implantation} onChange={appliquer} />}
               choisi={choisi?.cle ?? null}
               outil={outil}
               cible={cible ?? null}
@@ -182,7 +195,6 @@ export function EchafaudagePiedsPage() {
                 appliquer(outil && lien.habillage !== outil ? relier(implantation, [lien], outil) : delier(implantation, [lien]))
               }
               onRelier={(de, a) => outil && appliquer(relier(implantation, chemin(intervalles, de, a), outil))}
-              onProfondeur={(profondeur) => appliquer({ ...implantation, profondeur })}
             />
 
             {choisi && refChoisi && (
@@ -205,19 +217,36 @@ export function EchafaudagePiedsPage() {
                 <Button variant="outline" size="sm" onClick={() => retirer(choisi)}>
                   Retirer ce pied
                 </Button>
+                {aSonVisAVis(liste, choisi) ? (
+                  <Button variant="outline" size="sm" onClick={() => retirer(choisi, false)}>
+                    Retirer la paire
+                  </Button>
+                ) : (
+                  <Button variant="outline" size="sm" onClick={() => appliquer(completerPaire(implantation, choisi))}>
+                    Reposer le pied d'en face
+                  </Button>
+                )}
               </div>
             )}
 
-            <p className="mt-2 text-xs text-gray-500">
-              Trait noir : côté rue. Trait gris : côté bâtiment. En rose, les zones où la toile démarre à 2 m ou plus.
-            </p>
-
-            {!validee && (
-              <Button className="mt-4 bg-black text-white hover:bg-gray-800" onClick={() => appliquer({ ...implantation, profondeurValidee: true })}>
-                <Check className="w-4 h-4 mr-2" />
-                Valider la profondeur
-              </Button>
-            )}
+            <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-1.5 text-xs text-gray-600" aria-label="Légende du plan">
+              <li className="flex items-center gap-1.5">
+                <span className="h-3 w-5 rounded-sm bg-slate-200" aria-hidden="true" />
+                Zone grisée : l'échafaudage (plus soutenue là où la toile démarre à 2 m ou plus)
+              </li>
+              <li className="flex items-center gap-1.5">
+                <span className="h-1.5 w-5 bg-pink-600" aria-hidden="true" />
+                Toile, tournée vers la rue
+              </li>
+              <li className="flex items-center gap-1.5">
+                <span className="h-0.5 w-5 bg-slate-900" aria-hidden="true" />
+                Pieds côté rue
+              </li>
+              <li className="flex items-center gap-1.5">
+                <span className="h-0.5 w-5 bg-slate-400" aria-hidden="true" />
+                Pieds côté bâtiment
+              </li>
+            </ul>
 
             {pret && (
               <div className="mt-8">

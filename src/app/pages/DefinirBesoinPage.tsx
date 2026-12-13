@@ -4,7 +4,7 @@ import { toast } from 'sonner';
 import { ProgressSteps } from '../components/ProgressSteps';
 import { Card, CardContent } from '../components/ui/card';
 import type { LucideIcon } from 'lucide-react';
-import { EchafaudageIcon, MatIcon, PalissadeIcon, PanneauChantierIcon } from '../components/icons/IconesProduits';
+import { BarriereChantierIcon, EchafaudageIcon, MatIcon, PalissadeIcon, PanneauChantierIcon } from '../components/icons/IconesProduits';
 import { Signpost, Box, Wind, FileText, Building2, PanelTop, Umbrella, Sparkles, CloudSun } from 'lucide-react';
 import { ImageWithFallback } from '../components/figma/ImageWithFallback';
 import palissadeImg from 'figma:asset/palissade-bois.png';
@@ -44,7 +44,7 @@ export function DefinirBesoinPage() {
     },
     {
       id: 'mat',
-      title: 'Mât',
+      title: 'Mât / Poteau',
       description: "Support d'éclairage, de caméras de sécurité et de câbles aériens",
       icon: MatIcon
     }
@@ -78,6 +78,13 @@ export function DefinirBesoinPage() {
       description: 'Signalétique et affichage de chantier',
       icon: PanneauChantierIcon,
       image: palissadeImg
+    },
+    {
+      // Pas encore de photo ni de parcours en ligne : la carte n'affiche que son icône.
+      id: 'barriere-chantier',
+      title: 'Barrière de chantier',
+      description: 'Habillage et mise en valeur des commerces',
+      icon: BarriereChantierIcon
     }
   ];
 
@@ -190,10 +197,14 @@ export function DefinirBesoinPage() {
       return;
     }
 
-    if (productId === 'mat') {
-      const libelle = 'Le mât';
+    // Services sans parcours en ligne : on renvoie vers le bureau d'étude.
+    const surMesure: Record<string, string> = {
+      mat: 'Le mât ou le poteau',
+      'barriere-chantier': "L'habillage de barrière de chantier"
+    };
+    if (surMesure[productId]) {
       toast.info("Service bientôt disponible", {
-        description: `${libelle} est un service sur mesure. Contactez notre bureau d'étude via le chat pour plus d'informations.`
+        description: `${surMesure[productId]} est un service sur mesure. Contactez notre bureau d'étude via le chat pour plus d'informations.`
       });
       return;
     }
@@ -250,7 +261,7 @@ export function DefinirBesoinPage() {
           {/* Ensemble 2 : Habillage urbain */}
           <div className="mb-16">
             <h2 className="text-2xl font-bold mb-8 text-black">Habillage urbain</h2>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+            <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-6">
               {ensembleUrbain.map(renderProductCard)}
             </div>
           </div>

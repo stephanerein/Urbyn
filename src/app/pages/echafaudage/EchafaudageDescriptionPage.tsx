@@ -59,7 +59,7 @@ function useEcranLarge() {
 }
 
 /** Encadré des réglages, sous le cadre auquel ils se rapportent. */
-const PANNEAU = 'mt-2 rounded-lg border-2 border-slate-200 bg-white p-3';
+const PANNEAU = 'mt-4';
 
 export function EchafaudageDescriptionPage() {
   const navigate = useNavigate();
@@ -230,6 +230,8 @@ export function EchafaudageDescriptionPage() {
                     Toile
                   </legend>
                   <div className="flex flex-col gap-2">
+                    {/* Départ et hauteur de la toile, côte à côte ; les champs restent alignés si un libellé passe sur deux lignes. */}
+                    <div className="grid grid-cols-2 items-end gap-2">
                     <ChampNombre
                       id="depart"
                       libelle={implantation.reglageBas === 'uniforme' ? 'Départ de la toile (m)' : 'Départ par défaut (m)'}
@@ -251,10 +253,11 @@ export function EchafaudageDescriptionPage() {
                         onValider={(v) => appliquer({ ...implantation, hauteurToile: v >= toileMax ? null : v })}
                       />
                     ) : (
-                      <p className="text-xs text-gray-500">
+                      <p className="col-span-2 text-xs text-gray-500">
                         La hauteur de la toile se règle dès que celle de l'échafaudage est saisie.
                       </p>
                     )}
+                    </div>
                     <ChoixReglage
                       nom="reglage-bas"
                       legende="Toile : départ et hauteur identiques pour toutes les travées, ou par travée"

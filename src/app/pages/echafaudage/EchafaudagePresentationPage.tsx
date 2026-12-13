@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, Check, Frame, Layers, Link2 } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, Frame, Link2 } from 'lucide-react';
 import { SEOMeta, breadcrumbSchema } from '../../components/SEOMeta';
 import { ProgressSteps } from '../../components/ProgressSteps';
 import { Button } from '../../components/ui/button';
@@ -13,24 +13,13 @@ import echafaudageImg from 'figma:asset/echafaudage.png';
 // qui n'y figure pas ; aucun nom de client ni d'adresse de chantier.
 
 const BENEFICES: Array<[string, string]> = [
-  ['Masquer la structure', "La bâche habille l'échafaudage et soigne l'image du chantier vis-à-vis des riverains."],
-  ['Rester visible pendant les travaux', 'Un commerce signale qu’il reste ouvert et reste repérable depuis la rue.'],
-  ['Prolonger votre univers sur la façade', 'Votre identité et vos messages s’affichent en grand format sur la façade en travaux.'],
-  ['Mettre le chantier en scène', 'Bâche décorative ou trompe-l’œil : le chantier devient un support de communication.'],
-];
-
-const ETAPES: Array<[string, string]> = [
-  ['Repérage sur site', 'Relevé de l’échafaudage et identification des contraintes d’intervention (co-activité).'],
-  ['Protocole de prêt', 'Rédaction du protocole de prêt d’échafaudage avant toute intervention.'],
-  ['Calepinage et graphisme', 'Identification du calepinage pour le graphisme, puis plans et fichiers d’impression.'],
-  ['Autorisations', 'En option, Urbanize se charge de la demande d’enseigne temporaire auprès de la ville.'],
-  ['Fabrication et pose', 'Impression grand format, ourlets et œillets, puis pose coordonnée avec l’échafaudeur.'],
-  ['Dépose', 'En fin de chantier, dépose de l’habillage, tri et valorisation des matériaux.'],
+  ['Masquer la structure', 'Soigne l’image du chantier vis-à-vis des riverains.'],
+  ['Rester visible', 'Un commerce signale qu’il reste ouvert.'],
+  ['Prolonger votre univers', 'Votre identité en grand format sur la façade.'],
+  ['Mettre le chantier en scène', 'Bâche décorative ou trompe-l’œil.'],
 ];
 
 const PREREQUIS = [
-  'Signature du protocole de prêt d’échafaudage, rédigé par Urbanize, avant toute intervention sur la structure',
-  'Demande d’enseigne temporaire auprès de la ville (Urbanize peut s’en charger)',
   'Largeur libre du passage piétons à préserver après habillage des pieds',
   'Horaires d’intervention compatibles avec l’activité du site',
 ];
@@ -80,80 +69,68 @@ export function EchafaudagePresentationPage() {
               </Button>
             </div>
 
-            <h1 className="text-3xl md:text-4xl font-bold mb-3 text-black">Habillage d'échafaudage</h1>
-            <p className="text-lg text-gray-600 mb-8 max-w-[70ch]">
-              Pendant les travaux, l'échafaudage devient un support : une toile imprimée grand format habille la
-              façade, masque la structure et porte vos messages.
-            </p>
+            <div className="flex flex-col-reverse gap-6 sm:flex-row sm:items-center sm:justify-between">
+              <div className="max-w-[60ch]">
+                <h1 className="text-3xl md:text-4xl font-bold mb-3 text-black">Habillage d'échafaudage</h1>
+                <p className="text-lg text-gray-600">
+                  Pendant les travaux, une toile imprimée grand format habille la façade, masque la structure et porte
+                  vos messages.
+                </p>
+              </div>
+              <ImageWithFallback
+                src={echafaudageImg}
+                alt="Échafaudage de façade habillé d'une bâche imprimée"
+                className="w-full h-40 sm:w-60 sm:h-40 shrink-0 object-cover rounded-lg"
+              />
+            </div>
 
-            <ImageWithFallback
-              src={echafaudageImg}
-              alt="Échafaudage de façade habillé d'une bâche imprimée"
-              className="w-full max-h-[420px] object-cover rounded-xl"
-            />
-
-            <section aria-labelledby="titre-benefices" className="mt-14">
-              <h2 id="titre-benefices" className="text-2xl font-bold text-black mb-6">
+            <section aria-labelledby="titre-benefices" className="mt-10">
+              <h2 id="titre-benefices" className="text-xl font-bold text-black mb-4">
                 Ce que l'habillage apporte
               </h2>
-              <div className="grid sm:grid-cols-2 gap-x-10 gap-y-6">
+              <div className="grid sm:grid-cols-2 gap-x-10 gap-y-4">
                 {BENEFICES.map(([titre, texte]) => (
                   <div key={titre} className="flex gap-3">
                     <Check className="h-5 w-5 shrink-0 mt-0.5 text-emerald-700" aria-hidden="true" />
-                    <div>
-                      <h3 className="text-base font-bold text-black">{titre}</h3>
-                      <p className="text-sm text-gray-700 mt-1 leading-relaxed">{texte}</p>
-                    </div>
+                    <p className="text-sm text-gray-700 leading-relaxed">
+                      <strong className="font-bold text-black">{titre}.</strong> {texte}
+                    </p>
                   </div>
                 ))}
               </div>
             </section>
 
-            <section aria-labelledby="titre-pose" className="mt-14">
-              <h2 id="titre-pose" className="text-2xl font-bold text-black mb-6">
-                Deux façons de poser la toile
+            <section aria-labelledby="titre-options" className="mt-10">
+              <h2 id="titre-options" className="text-xl font-bold text-black mb-4">
+                Les options de l'habillage
               </h2>
               <div className="grid sm:grid-cols-2 gap-x-10 gap-y-6">
-                <div>
-                  <h3 className="flex items-center gap-2 text-base font-bold text-black">
-                    <Link2 className="h-5 w-5" aria-hidden="true" />
-                    Sur l'échafaudage, sans cadre
-                  </h3>
-                  <p className="text-sm text-gray-700 mt-2 leading-relaxed">
-                    La toile est fixée directement sur l'échafaudage. À savoir : un échafaudage comporte des colliers
-                    d'assemblage, qui peuvent rester visibles.
+                <div className="space-y-3">
+                  <h3 className="text-xs font-bold uppercase tracking-wide text-gray-500">Pose de la toile</h3>
+                  <p className="text-sm text-gray-700 leading-relaxed">
+                    <strong className="inline-flex items-center gap-1.5 font-bold text-black">
+                      <Link2 className="h-4 w-4" aria-hidden="true" />
+                      Sans cadre.
+                    </strong>{' '}
+                    Fixée directement sur l'échafaudage ; les colliers d'assemblage peuvent rester visibles.
+                  </p>
+                  <p className="text-sm text-gray-700 leading-relaxed">
+                    <strong className="inline-flex items-center gap-1.5 font-bold text-black">
+                      <Frame className="h-4 w-4" aria-hidden="true" />
+                      Cadre déporté.
+                    </strong>{' '}
+                    Toile tendue sur un cadre fourni, à distance des colliers.
                   </p>
                 </div>
-                <div>
-                  <h3 className="flex items-center gap-2 text-base font-bold text-black">
-                    <Frame className="h-5 w-5" aria-hidden="true" />
-                    Avec un cadre déporté
-                  </h3>
-                  <p className="text-sm text-gray-700 mt-2 leading-relaxed">
-                    Un cadre est fourni et déporté par rapport à l'échafaudage : la toile est tendue sur ce cadre, à
-                    distance des colliers.
+                <div className="space-y-3">
+                  <h3 className="text-xs font-bold uppercase tracking-wide text-gray-500">Type de toile</h3>
+                  <p className="text-sm text-gray-700 leading-relaxed">
+                    <strong className="font-bold text-black">Pleine.</strong> Surface continue pour un visuel dense ;
+                    davantage de prise au vent.
                   </p>
-                </div>
-              </div>
-            </section>
-
-            <section aria-labelledby="titre-toile" className="mt-14">
-              <h2 id="titre-toile" className="flex items-center gap-2 text-2xl font-bold text-black mb-6">
-                <Layers className="h-6 w-6" aria-hidden="true" />
-                Toile pleine ou toile microperforée
-              </h2>
-              <div className="grid sm:grid-cols-2 gap-x-10 gap-y-6">
-                <div>
-                  <h3 className="text-base font-bold text-black">Toile pleine</h3>
-                  <p className="text-sm text-gray-700 mt-1 leading-relaxed">
-                    Une surface continue pour un visuel dense. Elle offre davantage de prise au vent qu'une toile
-                    microperforée.
-                  </p>
-                </div>
-                <div>
-                  <h3 className="text-base font-bold text-black">Toile microperforée</h3>
-                  <p className="text-sm text-gray-700 mt-1 leading-relaxed">
-                    La toile laisse passer une partie de la lumière et limite la prise au vent.
+                  <p className="text-sm text-gray-700 leading-relaxed">
+                    <strong className="font-bold text-black">Microperforée.</strong> Laisse passer une partie de la
+                    lumière et limite la prise au vent.
                   </p>
                 </div>
               </div>
@@ -162,37 +139,15 @@ export function EchafaudagePresentationPage() {
               </p>
             </section>
 
-            <section aria-labelledby="titre-etapes" className="mt-14">
-              <h2 id="titre-etapes" className="text-2xl font-bold text-black mb-6">
-                Urbanize, interlocuteur unique
-              </h2>
-              <ol className="grid sm:grid-cols-2 lg:grid-cols-3 gap-x-10 gap-y-6">
-                {ETAPES.map(([titre, texte], i) => (
-                  <li key={titre}>
-                    <p className="text-xs font-bold uppercase tracking-wide text-gray-500">Étape {i + 1}</p>
-                    <h3 className="text-base font-bold text-black mt-1">{titre}</h3>
-                    <p className="text-sm text-gray-700 mt-1 leading-relaxed">{texte}</p>
-                  </li>
-                ))}
-              </ol>
-            </section>
+            <p className="text-sm text-black mt-10">
+              <strong>À prévoir :</strong> {PREREQUIS.map((p) => p.charAt(0).toLowerCase() + p.slice(1)).join(' ; ')}.
+            </p>
 
-            <section aria-labelledby="titre-prerequis" className="mt-14">
-              <h2 id="titre-prerequis" className="text-2xl font-bold text-black mb-4">
-                À prévoir avant la pose
-              </h2>
-              <ul className="space-y-2 text-sm text-black">
-                {PREREQUIS.map((p) => (
-                  <li key={p}>• {p}</li>
-                ))}
-              </ul>
-            </section>
-
-            <div className="mt-14 rounded-xl bg-gray-50 p-6 md:p-8 flex flex-wrap items-center justify-between gap-6">
+            <div className="mt-10 rounded-xl bg-gray-50 p-6 md:p-8 flex flex-wrap items-center justify-between gap-6">
               <div className="max-w-[55ch]">
                 <h2 className="text-xl font-bold text-black">Composez votre habillage</h2>
                 <p className="text-sm text-gray-600 mt-1">
-                  Mise en place (repérage, contraintes d'intervention, protocole de prêt, calepinage), demande d'enseigne temporaire et type de toile : indiquez ce dont vous avez besoin, les deux modes de pose vous seront chiffrés.
+                  Indiquez ce dont vous avez besoin : les deux modes de pose vous seront chiffrés.
                 </p>
               </div>
               <Button onClick={continuer} className="bg-black text-white hover:bg-gray-800" size="lg">

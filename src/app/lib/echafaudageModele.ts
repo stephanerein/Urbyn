@@ -57,9 +57,9 @@ export type Reglage = 'uniforme' | 'travee'
 export interface Implantation {
   /** Sommets du linéaire (face extérieure, côté rue), dans l'ordre du tracé. */
   points: PointPlan[]
-  /** Hauteur générale de l'échafaudage ; null tant qu'elle n'est pas saisie. */
+  /** Hauteur générale de l'échafaudage (10 m proposés par défaut) ; null si le client a vidé le champ. */
   hauteur: number | null
-  /** Départ général de la toile au-dessus du sol (0 : au sol). */
+  /** Départ général de la toile au-dessus du sol (2 m proposés par défaut ; 0 : au sol). */
   bas: number
   /** Hauteur générale de la toile, de son départ vers le haut ; null : jusqu'en haut de l'échafaudage. */
   hauteurToile: number | null
@@ -69,14 +69,20 @@ export interface Implantation {
   largeurTravee: number
   /** Profondeur de l'échafaudage, de la file côté rue à celle côté bâtiment. */
   profondeur: number
+  /** Gamme de la profondeur : ses valeurs normalisées, ou « autre » pour une valeur libre. */
+  gamme?: Gamme
   /** Le client a confirmé la profondeur : il peut alors placer les pieds. */
   profondeurValidee: boolean
+  /** Version du format enregistré : 2 = hauteur et départ de toile proposés par défaut (10 m et 2 m). */
+  version?: number
 }
+
+const VERSION_IMPLANTATION = 2
 
 // Hypothèses du schéma de principe. L'implantation réelle est fixée par
 // l'échafaudeur : elles ne servent qu'à la représentation.
 /** Largeur de travée proposée par défaut. */
-export const TRAVEE_M = 2.5
+export const TRAVEE_M = 2
 export const TRAVEE_MIN_M = 0.5
 export const TRAVEE_MAX_M = 5
 /** Reste trop étroit pour former une travée : la dernière l'absorbe. */
@@ -85,10 +91,25 @@ export const NIVEAU_M = 2
 /** Profondeur proposée par défaut. */
 export const PROFONDEUR_M = 0.73
 export const PROFONDEUR_MIN_M = 0.5
-export const PROFONDEUR_MAX_M = 2
+export const PROFONDEUR_MAX_M = 3.5
+
+/** Gammes d'échafaudage : profondeurs normalisées proposées ; « autre » laisse le choix libre. */
+export type Gamme = 'metrix' | 'layher' | 'autre'
+export const GAMMES: Record<Gamme, { nom: string; profondeurs: number[] }> = {
+  metrix: { nom: 'Metrix', profondeurs: [0.7, 1, 1.5, 2, 2.5, 3] },
+  layher: { nom: 'Layher', profondeurs: [0.73, 1.09, 1.4, 1.57, 2.07, 2.57, 3.07] },
+  autre: { nom: 'Autre', profondeurs: [] },
+}
+export const GAMMES_ORDRE: Gamme[] = ['metrix', 'layher', 'autre']
+/** Gamme proposée par défaut, celle de la profondeur par défaut. */
+export const GAMME_DEFAUT: Gamme = 'layher'
 
 export const HAUTEUR_MIN_M = 2
 export const HAUTEUR_MAX_M = 40
+/** Hauteur de l'échafaudage proposée à la première arrivée. */
+export const HAUTEUR_DEFAUT_M = 10
+/** Départ de la toile proposé à la première arrivée. */
+export const DEPART_TOILE_DEFAUT_M = 2
 /** Hauteur minimale de toile entre son départ et le haut de l'échafaudage. */
 export const TOILE_MIN_M = 0.5
 
@@ -102,16 +123,35 @@ export const POINTS_MAX = 60
 export const PAS_GRILLE_M = 0.5
 export const PAS_EXPERT_M = 0.1
 
-export const IMPLANTATION_VIDE: Implantation = {
-  points: [],
-  hauteur: null,
-  bas: 0,
+/** Façade droite de 20 m, première des formes de départ proposées. */
+const FACADE_DROITE: PointPlan[] = [{ x: 8, y: 14 }, { x: 28, y: 14 }]
+
+/**
+ * Tracé déjà posé à la première arrivée : 8 m de façade, un retrait de 2 m sur 2 m de large,
+ * puis 3 m de façade (17 m de linéaire, soit 5 pans de 8, 2, 2, 2 et 3 m).
+ */
+const TRACE_INITIAL: PointPlan[] = [
+  { x: 8, y: 12 },
+  { x: 16, y: 12 },
+  { x: 16, y: 14 },
+  { x: 18, y: 14 },
+  { x: 18, y: 12 },
+  { x: 21, y: 12 },
+]
+
+/** Implantation proposée à la première arrivée : un tracé déjà posé, donc déjà modélisé. */
+export const IMPLANTATION_DEFAUT: Implantation = {
+  points: TRACE_INITIAL.map((p) => ({ ...p })),
+  hauteur: HAUTEUR_DEFAUT_M,
+  bas: DEPART_TOILE_DEFAUT_M,
   hauteurToile: null,
   reglageHaut: 'uniforme',
   reglageBas: 'uniforme',
   largeurTravee: TRAVEE_M,
   profondeur: PROFONDEUR_M,
+  gamme: GAMME_DEFAUT,
   profondeurValidee: false,
+  version: VERSION_IMPLANTATION,
 }
 
 export const arrondiGrille = (v: number, pas = PAS_GRILLE_M) => Number((Math.round(v / pas) * pas).toFixed(2))
@@ -191,7 +231,7 @@ export function reperesTravees(longueur: number, largeur: number): number[] {
   return [0, ...largeursTravees(longueur, largeur).map((l) => (cumul += l) / (longueur || 1))]
 }
 
-/** « 4 × 2,5 m + 1 m » : la composition d'un pan en travées. */
+/** « 4 × 2 m + 1 m » : la composition d'un pan en travées. */
 export function libelleTravees(longueur: number, largeur: number): string {
   const groupes: Array<{ l: number; n: number }> = []
   largeursTravees(longueur, largeur).forEach((brute) => {
@@ -359,7 +399,7 @@ export function ajouterPan(points: PointPlan[], longueur: number, rotation: numb
 
 /** Formes de départ, que le client ajuste ensuite. */
 export const FORMES: Array<{ nom: string; points: PointPlan[] }> = [
-  { nom: 'Façade droite', points: [{ x: 8, y: 14 }, { x: 28, y: 14 }] },
+  { nom: 'Façade droite', points: FACADE_DROITE },
   { nom: 'En L', points: [{ x: 9, y: 6 }, { x: 9, y: 17 }, { x: 28, y: 17 }] },
   { nom: 'En U', points: [{ x: 9, y: 6 }, { x: 9, y: 17 }, { x: 27, y: 17 }, { x: 27, y: 6 }] },
 ]
@@ -367,18 +407,32 @@ export const FORMES: Array<{ nom: string; points: PointPlan[] }> = [
 const CLE = 'echafaudageImplantation'
 
 export function lireImplantation(): Implantation {
-  if (typeof window === 'undefined') return IMPLANTATION_VIDE
+  if (typeof window === 'undefined') return IMPLANTATION_DEFAUT
   try {
     const brut = window.sessionStorage.getItem(CLE)
-    if (!brut) return IMPLANTATION_VIDE
+    if (!brut) return IMPLANTATION_DEFAUT
     const s = JSON.parse(brut) as Implantation
-    const points = Array.isArray(s.points)
+    const pointsLus = Array.isArray(s.points)
       ? s.points.filter((p) => Number.isFinite(p?.x) && Number.isFinite(p?.y)).slice(0, POINTS_MAX)
       : []
     const hauteurValide = typeof s.hauteur === 'number' && s.hauteur >= HAUTEUR_MIN_M && s.hauteur <= HAUTEUR_MAX_M
+    // Un état enregistré avant les valeurs par défaut ne distingue pas « jamais saisi » d'un choix du
+    // client : sa hauteur vide (null) et son départ à 0 reprennent alors les valeurs proposées.
+    const ancien = s.version !== VERSION_IMPLANTATION
+    // Même règle pour le tracé : un ancien état sans point reprend le tracé proposé.
+    const points = ancien && pointsLus.length === 0 ? TRACE_INITIAL.map((p) => ({ ...p })) : pointsLus
+    const profondeur =
+      typeof s.profondeur === 'number' && s.profondeur >= PROFONDEUR_MIN_M && s.profondeur <= PROFONDEUR_MAX_M
+        ? s.profondeur
+        : PROFONDEUR_M
+    // Un état sans gamme (enregistré avant leur ajout) prend celle qui contient sa profondeur, sinon « autre ».
+    const gammeDeLaProfondeur = (['metrix', 'layher'] as const).find((g) => GAMMES[g].profondeurs.includes(profondeur)) ?? 'autre'
     const reglage = (r: unknown, propres: boolean): Reglage => (r === 'travee' || r === 'uniforme' ? r : propres ? 'travee' : 'uniforme')
     return {
-      bas: typeof s.bas === 'number' && s.bas >= 0 && s.bas <= HAUTEUR_MAX_M ? s.bas : 0,
+      bas:
+        typeof s.bas === 'number' && s.bas >= 0 && s.bas <= HAUTEUR_MAX_M && !(ancien && s.bas === 0)
+          ? s.bas
+          : DEPART_TOILE_DEFAUT_M,
       hauteurToile:
         typeof s.hauteurToile === 'number' && s.hauteurToile >= TOILE_MIN_M && s.hauteurToile <= HAUTEUR_MAX_M
           ? s.hauteurToile
@@ -390,15 +444,15 @@ export function lireImplantation(): Implantation {
           ? s.largeurTravee
           : TRAVEE_M,
       points,
-      hauteur: hauteurValide ? s.hauteur : null,
-      profondeur:
-        typeof s.profondeur === 'number' && s.profondeur >= PROFONDEUR_MIN_M && s.profondeur <= PROFONDEUR_MAX_M
-          ? s.profondeur
-          : PROFONDEUR_M,
+      // null : le client a vidé le champ (état à jour) ; sinon, valeur absente ou illisible = hauteur par défaut.
+      hauteur: hauteurValide ? s.hauteur : s.hauteur === null && !ancien ? null : HAUTEUR_DEFAUT_M,
+      profondeur,
+      gamme: s.gamme === 'metrix' || s.gamme === 'layher' || s.gamme === 'autre' ? s.gamme : gammeDeLaProfondeur,
       profondeurValidee: s.profondeurValidee === true,
+      version: VERSION_IMPLANTATION,
     }
   } catch {
-    return IMPLANTATION_VIDE
+    return IMPLANTATION_DEFAUT
   }
 }
 

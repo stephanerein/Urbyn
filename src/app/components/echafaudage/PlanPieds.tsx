@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   departsPan,
   enFace,
@@ -6,8 +6,6 @@ import {
   largeursTravees,
   metres,
   segments,
-  PROFONDEUR_MAX_M,
-  PROFONDEUR_MIN_M,
   type HabillagePieds,
   type Implantation,
   type PointPlan,
@@ -22,7 +20,6 @@ import {
   type Emplacement,
   type Lien,
 } from '../../lib/echafaudagePieds';
-import { ChampNombre } from './ChampNombre';
 import { SymbolePied } from './SymbolePied';
 import { TraitLiaison } from './TraitLiaison';
 
@@ -32,7 +29,8 @@ const MARGE_Y_PX = 56;
 const COTE_RETRAIT_PX = 24;
 const CHAMP_LARGEUR_PX = 112;
 const CHAMP_HAUTEUR_PX = 66;
-const HAUTEUR_MIN_PX = 220;
+// Assez haut pour loger le choix de gamme, le curseur de profondeur et ses graduations.
+const HAUTEUR_MIN_PX = 360;
 const HAUTEUR_MAX_PX = 560;
 /** Hauteur disponible dans le cadre, bordures déduites. */
 const HAUTEUR_UTILE_PX = HAUTEUR_MAX_PX - 4;
@@ -40,12 +38,15 @@ const HAUTEUR_UTILE_PX = HAUTEUR_MAX_PX - 4;
 const FILES_PX = 26;
 /** Au-delà de cette distance de l'échafaudage, un clic ne pose rien. */
 const PORTEE_PX = 14;
+/** Décalage de la toile vers la rue, au-delà de la file extérieure. */
+const TOILE_DECALAGE_PX = 5;
 
 type Position = { pan: number; d: number };
 
 /**
  * Échafaudage vu de dessus, à l'échelle pour que les pieds des deux files restent
- * d'équerre. La profondeur se saisit sur sa cote, à la périphérie. On clique là
+ * d'équerre. La zone grisée est l'emprise de l'échafaudage, la toile est tendue côté rue ;
+ * la profondeur, affichée sur sa cote, se règle au-dessus du plan. On clique là
  * où se trouve un pied ; on le fait glisser pour le déplacer. Avec un habillage
  * sélectionné, on tire d'un pied à un autre pour les réunir.
  */
@@ -65,7 +66,7 @@ export function PlanPieds({
   onHabiller,
   onLien,
   onRelier,
-  onProfondeur,
+  curseur,
 }: {
   implantation: Implantation;
   liste: Emplacement[];
@@ -86,7 +87,8 @@ export function PlanPieds({
   onHabiller: (emplacement: Emplacement) => void;
   onLien: (lien: Lien) => void;
   onRelier: (de: Emplacement, a: Emplacement) => void;
-  onProfondeur: (profondeur: number) => void;
+  /** Curseur de profondeur, intégré à gauche du plan, dans son cadre. */
+  curseur?: ReactNode;
 }) {
   const cadre = useRef<HTMLDivElement>(null);
   const [largeur, setLargeur] = useState(900);
@@ -201,6 +203,16 @@ export function PlanPieds({
     return `${p.x},${p.y} ${x - vers.y * 3.5},${y + vers.x * 3.5} ${x + vers.y * 3.5},${y - vers.x * 3.5}`;
   };
 
+  // Toile côté rue : la file extérieure décalée de quelques pixels vers la rue.
+  const normales = pans.map((_, pan) => versRue(pan));
+  const toile = [pans[0].a, ...pans.map((s) => s.b)].map((sommet, k) => {
+    const avant = normales[Math.max(0, k - 1)];
+    const apres = normales[Math.min(pans.length - 1, k)];
+    const facteur = TOILE_DECALAGE_PX / Math.max(0.35, 1 + avant.x * apres.x + avant.y * apres.y);
+    const base = px(sommet);
+    return { x: base.x + (avant.x + apres.x) * facteur, y: base.y + (avant.y + apres.y) * facteur };
+  });
+
   const fantome = tire?.ou ?? (placement && !outil && !tire && !glisseHabillage ? survol : null);
 
   /** Distance d'un pied depuis le début de son pan, écrite côté rue. */
@@ -231,7 +243,9 @@ export function PlanPieds({
 
   return (
     <>
-      <div ref={cadre} className="overflow-auto rounded-lg border-2 border-slate-200 bg-white" style={{ maxHeight: HAUTEUR_MAX_PX }}>
+      <div className="flex overflow-hidden rounded-lg border-2 border-slate-200 bg-white">
+      {curseur}
+      <div ref={cadre} className="min-w-0 flex-1 overflow-auto" style={{ maxHeight: HAUTEUR_MAX_PX }}>
         <div className="relative" style={{ width: large, height: hauteur }}>
           <svg
             width={large}
@@ -258,35 +272,33 @@ export function PlanPieds({
               const b = px(s.b);
               const c = px(interieure[s.i + 1]);
               const d = px(interieure[s.i]);
-              // Libellé du pan côté rue, au-delà des distances des pieds.
-              const milieu = entre(s.a, s.b, 0.5);
-              const n = versRue(pan);
-              const lateral = Math.abs(n.x) > 0.5;
-              const x = milieu.x + n.x * (lateral ? 58 : 48);
               return (
                 <g key={s.i}>
                   {departs.map((depart, k) => (
                     <polygon
                       key={k}
                       points={[bords[k].rue, bords[k + 1].rue, bords[k + 1].mur, bords[k].mur].map((p) => `${p.x},${p.y}`).join(' ')}
-                      fill={depart >= DEPART_PIEDS_M - 1e-6 ? '#fce7f3' : '#f1f5f9'}
+                      fill={depart >= DEPART_PIEDS_M - 1e-6 ? '#e2e8f0' : '#f1f5f9'}
                     />
                   ))}
                   <line x1={d.x} y1={d.y} x2={c.x} y2={c.y} stroke="#94a3b8" strokeWidth={2} />
                   <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="#0f172a" strokeWidth={3} strokeLinecap="round" />
-                  <text x={x} y={lateral ? milieu.y - 7 : milieu.y + n.y * 48} textAnchor={lateral ? (n.x > 0 ? 'start' : 'end') : 'middle'} dominantBaseline="central" fontSize={12} fontWeight={600} fill="#0f172a">
-                    {lateral ? (
-                      <>
-                        <tspan x={x}>Pan {pan + 1}</tspan>
-                        <tspan x={x} dy={14} fontWeight={400}>{metres(Number(s.longueur.toFixed(2)))}</tspan>
-                      </>
-                    ) : (
-                      `Pan ${pan + 1} · ${metres(Number(s.longueur.toFixed(2)))}`
-                    )}
-                  </text>
                 </g>
               );
             })}
+
+            {/* Toile : tendue côté rue, juste au-delà de la file extérieure, sommets prolongés en onglet */}
+            <polyline
+              data-toile="rue"
+              points={toile.map((p) => `${p.x},${p.y}`).join(' ')}
+              fill="none"
+              stroke="#db2777"
+              strokeWidth={5}
+              strokeLinejoin="miter"
+              strokeLinecap="butt"
+              pointerEvents="none"
+              aria-hidden="true"
+            />
 
             <g pointerEvents="none" aria-hidden="true">
               {[boutRue, boutMur].map((bout, i) => {
@@ -447,7 +459,7 @@ export function PlanPieds({
             })}
           </svg>
           <div
-            className="absolute rounded-md border border-slate-900 bg-white p-1.5 shadow-sm"
+            className="absolute rounded-md border border-slate-900 bg-white px-2 py-1.5 text-center shadow-sm"
             style={{
               width: CHAMP_LARGEUR_PX,
               left: ancre.x,
@@ -455,17 +467,11 @@ export function PlanPieds({
               transform: `translate(${-50 + 50 * hors.x}%, ${-50 + 50 * hors.y}%)`,
             }}
           >
-            <ChampNombre
-              id="profondeur"
-              libelle="Profondeur (m)"
-              valeur={implantation.profondeur}
-              min={PROFONDEUR_MIN_M}
-              max={PROFONDEUR_MAX_M}
-              borne
-              onValider={onProfondeur}
-            />
+            <p className="text-xs font-bold text-black">Profondeur</p>
+            <p className="text-sm text-black">{metres(implantation.profondeur)}</p>
           </div>
         </div>
+      </div>
       </div>
       {deborde && <p className="mt-2 text-xs font-medium text-black">Faites défiler le plan pour voir tout l'échafaudage.</p>}
     </>
