@@ -20,6 +20,7 @@ import {
   type TotemProduct,
 } from '../../api/totem'
 import { totemCatalogEntryPrice } from '../../lib/totemDiscount'
+import { loyerMensuelTotem } from '../../lib/totemLoyer'
 
 function productImage(name: string): string {
   const n = name.toLowerCase()
@@ -198,9 +199,12 @@ export function TotemFamilyProductsPage() {
                         alt={product.product_name}
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform"
                       />
-                      <div className="absolute top-4 right-4 bg-white px-3 py-1 rounded-full border-2 border-black">
+                      <div className="absolute top-4 right-4 bg-white px-3 py-1 rounded-2xl border-2 border-black text-right">
                         <span className="font-bold text-sm text-black">
                           À partir de {formatPriceEur(totemCatalogEntryPrice(product.price))}€ HT
+                          {offerLabel === 'Acquisition' && loyerMensuelTotem(familyName, product.dimensions_label) !== null && (
+                            <span className="block whitespace-nowrap">ou {formatPriceEur(loyerMensuelTotem(familyName, product.dimensions_label)!)}€ HT/mois</span>
+                          )}
                         </span>
                       </div>
                       {isConfigured && !compareMode ? (

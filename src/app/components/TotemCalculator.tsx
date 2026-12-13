@@ -332,7 +332,7 @@ export function TotemCalculator({ onCalculate }: TotemCalculatorProps) {
             <div className="grid md:grid-cols-3 gap-6">
               {(Object.keys(TOTEM_DATA) as TotemType[]).map((type) => {
                 const data = TOTEM_DATA[type];
-                const baseData = type === 'caisson_bois' ? data.formats['120'] : data;
+                const baseData = 'formats' in data ? data.formats['120'] : data;
 
                 return (
                   <Card

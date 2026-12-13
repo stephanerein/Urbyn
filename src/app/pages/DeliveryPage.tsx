@@ -18,12 +18,12 @@ import {
 } from '../lib/massifShipping';
 import {
   TOTEM_ORIGIN_COORDS,
-  computeTotemShippingByOrigin,
   countTotemUnits,
   getRoadDistanceKm,
   resolveTotemRoadDistanceKm,
   writeTotemDistanceCache,
 } from '../lib/totemShipping';
+import { useLivraisonTotems } from '../lib/useLivraisonTotems';
 import {
   totemVolumeDiscountAmount,
   totemVolumeDiscountPercentLabel,
@@ -117,15 +117,7 @@ export function DeliveryPage() {
     [massifRoute, deliveryAddress.postalCode, deliveryAddress.country],
   );
 
-  const totemShipping = useMemo(
-    () =>
-      computeTotemShippingByOrigin(
-        items,
-        deliveryAddress.postalCode,
-        deliveryAddress.country || 'France',
-      ),
-    [items, deliveryAddress.postalCode, deliveryAddress.country],
-  );
+  const totemShipping = useLivraisonTotems(items, deliveryAddress);
 
   const massifFees = computeMassifServiceFees(massifItems);
   const massifInstallFee = massifFees.installation;

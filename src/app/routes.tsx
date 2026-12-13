@@ -9,6 +9,21 @@ import { PatioConfigPage } from './pages/ombrage/PatioConfigPage';
 import { PatioCalibragePage } from './pages/ombrage/PatioCalibragePage';
 import { PatioChiffragePage } from './pages/ombrage/PatioChiffragePage';
 import { PatioCoordonneesPage } from './pages/ombrage/PatioCoordonneesPage';
+import { EchafaudagePresentationPage } from './pages/echafaudage/EchafaudagePresentationPage';
+import { EchafaudageServicesPage } from './pages/echafaudage/EchafaudageServicesPage';
+import { EchafaudageDescriptionPage } from './pages/echafaudage/EchafaudageDescriptionPage';
+import { EchafaudagePiedsPage } from './pages/echafaudage/EchafaudagePiedsPage';
+import { EchafaudageChiffragePage } from './pages/echafaudage/EchafaudageChiffragePage';
+import { EchafaudageOptionsPage } from './pages/echafaudage/EchafaudageOptionsPage';
+import { EchafaudageInformationsPage } from './pages/echafaudage/EchafaudageInformationsPage';
+import { EchafaudageCoordonneesPage } from './pages/echafaudage/EchafaudageCoordonneesPage';
+import { FacadePresentationPage } from './pages/facade/FacadePresentationPage';
+import { FacadeServicesPage } from './pages/facade/FacadeServicesPage';
+import { FacadeRuePage } from './pages/facade/FacadeRuePage';
+import { FacadeMurPage } from './pages/facade/FacadeMurPage';
+import { FacadeDescriptionRedirect } from './pages/facade/FacadeDescriptionRedirect';
+import { FacadeInformationsPage } from './pages/facade/FacadeInformationsPage';
+import { FacadeCoordonneesPage } from './pages/facade/FacadeCoordonneesPage';
 import { DefinirBesoinPage } from './pages/DefinirBesoinPage';
 import { ServicesAdditionnelsPage } from './pages/ServicesAdditionnelsPage';
 import { ServicesSpecifiquesPage } from './pages/ServicesSpecifiquesPage';
@@ -22,6 +37,7 @@ import { TotemAcquisitionPage } from './pages/totem/TotemAcquisitionPage';
 import { TotemLocationPage } from './pages/totem/TotemLocationPage';
 import { TotemFamilyProductsPage } from './pages/totem/TotemFamilyProductsPage';
 import { TotemProductDetailPage } from './pages/totem/TotemProductDetailPage';
+import { TotemReglementPage } from './pages/totem/TotemReglementPage';
 import { TotemFormatPage } from './pages/totem/TotemFormatPage';
 import { TotemComparePage } from './pages/totem/TotemComparePage';
 import { TotemConfigPage } from './pages/totem/TotemConfigPage';
@@ -125,6 +141,24 @@ export function AppRoutes() {
       <Route path="/configurateur/:product/services-specifiques" element={<ServicesSpecifiquesPage />} />
       <Route path="/configurateur/:product/choix-service" element={<SelectServicePage />} />
 
+      {/* Échafaudage */}
+      <Route path="/habillage-urbain/echafaudages" element={<EchafaudagePresentationPage />} />
+      <Route path="/habillage-urbain/echafaudages/services" element={<EchafaudageServicesPage />} />
+      <Route path="/habillage-urbain/echafaudages/description" element={<EchafaudageDescriptionPage />} />
+      <Route path="/habillage-urbain/echafaudages/pieds" element={<EchafaudagePiedsPage />} />
+      <Route path="/habillage-urbain/echafaudages/chiffrage" element={<EchafaudageChiffragePage />} />
+      <Route path="/habillage-urbain/echafaudages/options" element={<EchafaudageOptionsPage />} />
+      <Route path="/habillage-urbain/echafaudages/informations" element={<EchafaudageInformationsPage />} />
+      <Route path="/habillage-urbain/echafaudages/coordonnees" element={<EchafaudageCoordonneesPage />} />
+      <Route path="/habillage-urbain/facades" element={<FacadePresentationPage />} />
+      <Route path="/habillage-urbain/facades/services" element={<FacadeServicesPage />} />
+      <Route path="/habillage-urbain/facades/habillage-de-rue" element={<FacadeRuePage />} />
+      <Route path="/habillage-urbain/facades/habillage-de-mur" element={<FacadeMurPage />} />
+      {/* Ancienne adresse de la description, avant sa séparation en deux pages. */}
+      <Route path="/habillage-urbain/facades/description" element={<FacadeDescriptionRedirect />} />
+      <Route path="/habillage-urbain/facades/informations" element={<FacadeInformationsPage />} />
+      <Route path="/habillage-urbain/facades/coordonnees" element={<FacadeCoordonneesPage />} />
+
       {/* Palissade Routes */}
       <Route path="/habillage-urbain/palissades" element={<PalissadeSubTypePage />} />
       <Route path="/habillage-urbain/palissades/habillage" element={<PalissadeHabillagePage />} />
@@ -138,6 +172,7 @@ export function AppRoutes() {
       <Route path="/habillage-urbain/totems/:offer/famille/:familyId" element={<TotemFamilyProductsPage />} />
       <Route path="/habillage-urbain/totems/:offer/comparer" element={<TotemComparePage />} />
       <Route path="/habillage-urbain/totems/:offer/produit/:productId" element={<TotemProductDetailPage />} />
+      <Route path="/habillage-urbain/totems/mode-de-reglement" element={<TotemReglementPage />} />
       <Route path="/habillage-urbain/totems/caisson-bois/format" element={<TotemFormatPage />} />
       <Route path="/habillage-urbain/totems/caisson-bois/comparer" element={<TotemComparePage />} />
       <Route path="/habillage-urbain/totems/caisson-bois/:format" element={<TotemConfigPage />} />

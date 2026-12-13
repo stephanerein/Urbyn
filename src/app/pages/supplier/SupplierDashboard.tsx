@@ -59,7 +59,7 @@ export function SupplierDashboard({ session }: SupplierDashboardProps) {
       .catch(() => setCompanyName(null))
   }, [portal])
 
-  function siegeOf(list: { id: number; label: string; primary: boolean }[]) {
+  function siegeOf<T extends { id: number; label: string; primary: boolean }>(list: T[]) {
     const labeled = list.filter((address) => address.label.trim())
     return (
       labeled.find((address) => {

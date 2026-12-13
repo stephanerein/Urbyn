@@ -39,6 +39,16 @@ Pages : acquisition https://plateform.urbanize.site/habillage-urbain/totems/acqu
 - **Totem Gabion** — acquisition à partir de 1 800 € HT
 - **Totem LIZ** — acquisition à partir de 2 600 € HT
 
+### Habillage d'échafaudage
+Toile imprimée grand format sur échafaudage de chantier : toile pleine ou microperforée,
+chacune avec option M1 (réaction au feu). Deux modes de pose : sur l'échafaudage sans cadre
+(les colliers d'assemblage peuvent rester visibles) ou avec fourniture d'un cadre déporté.
+Mise en place obligatoire : repérage sur site, identification des contraintes d'intervention
+(co-activité), rédaction d'un protocole de prêt d'échafaudage et identification du calepinage
+pour le graphisme. En option : demande d'autorisation
+d'enseigne temporaire auprès de la ville.
+Page : https://plateform.urbanize.site/habillage-urbain/echafaudages
+
 ### Palissades de chantier
 Conception, habillage graphique et montage de palissades urbaines.
 Page : https://plateform.urbanize.site/habillage-urbain/palissades

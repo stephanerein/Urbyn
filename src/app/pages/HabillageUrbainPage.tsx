@@ -8,8 +8,8 @@ const EXPERTISES = [
     icon: Building2,
     title: 'Habillage d\'échafaudage et de mur',
     description: 'Habillage graphique de façades et d\'échafaudages de chantier — bâches imprimées, communication visuelle grand format.',
-    cta: 'Configurer un projet',
-    to: '/configurateur',
+    cta: 'Habiller un échafaudage',
+    to: '/habillage-urbain/echafaudages',
   },
   {
     icon: HardHat,

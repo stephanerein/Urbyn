@@ -355,6 +355,11 @@ function totemOriginZip(item: TotemCartLike): string {
  * Mutualise les camions totems par fournisseur + adresse d'origine.
  * Formule inchangée par groupe : max(600 €, n × (250 € + 1 €/km)).
  */
+/** Clé de regroupement d'une ligne totem : un fournisseur et une adresse de départ. */
+export function totemGroupKey(item: TotemCartLike): string {
+  return `${totemSupplierKey(item)}@@${totemOriginZip(item)}`
+}
+
 export function computeTotemShippingByOrigin(
   items: TotemCartLike[],
   deliveryPostalCode: string | null | undefined,
@@ -374,7 +379,7 @@ export function computeTotemShippingByOrigin(
   })
   const byKey = new Map<string, TotemCartLike[]>()
   for (const item of totems) {
-    const key = `${totemSupplierKey(item)}@@${totemOriginZip(item)}`
+    const key = totemGroupKey(item)
     const list = byKey.get(key) || []
     list.push(item)
     byKey.set(key, list)
