@@ -172,7 +172,7 @@ export function EchafaudageChiffragePage() {
   const navigate = useNavigate();
   // Cette page compare des fourchettes : la prise en charge globale, qui fige le
   // montant, ne joue qu'à partir de la page des options.
-  const { retour, selection, setSelection, pieds, devis, erreur, calcul } = useDevisEchafaudage({ sansPriseEnCharge: true });
+  const { retour, selection, setSelection, pieds, etapePieds, devis, erreur, calcul } = useDevisEchafaudage({ sansPriseEnCharge: true });
   const [tentative, setTentative] = useState(false);
 
   if (retour) return <Navigate to={retour} replace />;
@@ -216,9 +216,9 @@ export function EchafaudageChiffragePage() {
         <section className="pt-8 pb-20 px-6">
           <div className="max-w-5xl mx-auto">
             <div className="mb-8 flex flex-wrap items-center justify-between gap-3">
-              <Button variant="outline" onClick={() => navigate(`/habillage-urbain/echafaudages/${pieds ? 'pieds' : 'description'}`)}>
+              <Button variant="outline" onClick={() => navigate(`/habillage-urbain/echafaudages/${etapePieds ? 'pieds' : 'description'}`)}>
                 <ArrowLeft className="w-4 h-4 mr-2" />
-                {pieds ? 'Les pieds' : 'Votre échafaudage'}
+                {etapePieds ? 'Les pieds' : 'Votre échafaudage'}
               </Button>
               {continuer()}
             </div>

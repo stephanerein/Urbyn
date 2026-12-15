@@ -224,18 +224,21 @@ function ecrirePieds(
   return { ...implantation, points }
 }
 
-/** Pose une paire de pieds, côté rue et côté bâtiment, à la distance d d'un pan. */
+/** Pose des pieds à la distance d d'un pan : la paire rue et bâtiment, ou les seules files données. */
 export function placerPied(
   implantation: Implantation,
   pan: number,
   d: number,
   habillages: Partial<Record<Pied['file'], HabillagePieds | null>> = {},
+  files: ReadonlyArray<Pied['file']> = DEUX_FILES,
 ): Implantation {
   const s = segments(implantation)[pan]
-  const occupe = emplacements(implantation).some((e) => e.refs.some((r) => r.pan === pan && Math.abs(r.d - d) < ENTRE_PIEDS_M))
+  const occupe = emplacements(implantation).some(
+    (e) => files.includes(e.file) && e.refs.some((r) => r.pan === pan && Math.abs(r.d - d) < ENTRE_PIEDS_M),
+  )
   if (!s || occupe || !posable(implantation, pan, d)) return implantation
   const points = [...implantation.points]
-  const nouveaux = DEUX_FILES.map((file) => {
+  const nouveaux = files.map((file) => {
     // Posé au milieu d'un habillage tendu, le pied en fait partie.
     const tendu = s.a.liaisons?.find((l) => l.cote === file && l.d < d && l.f > d)
     return { file, d, habillage: habillages[file] ?? tendu?.habillage ?? undefined }
@@ -276,54 +279,35 @@ export function completerPaire(implantation: Implantation, pied: Emplacement): I
   return { ...implantation, points }
 }
 
-/** Déplace un pied et celui d'en face ; leurs habillages les suivent. */
-export function deplacerPied(implantation: Implantation, pied: Emplacement, pan: number, d: number): Implantation {
-  const retires = paire(emplacements(implantation), pied)
+/** Déplace un pied et celui d'en face, ou avec seul = true ce pied uniquement ; leurs habillages les suivent. */
+export function deplacerPied(implantation: Implantation, pied: Emplacement, pan: number, d: number, seul = false): Implantation {
+  const retires = seul ? [pied] : paire(emplacements(implantation), pied)
+  // Un pied resté seul se déplace seul : son vis-à-vis ne réapparaît pas.
+  const files = retires.map((e) => e.file)
   const habillages = Object.fromEntries(retires.map((e) => [e.file, e.habillage]))
   const ancien = pied.refs.find((r) => r.pan === pan)
   const libre = !emplacements(implantation).some(
-    (e) => !retires.some((r) => r.cle === e.cle) && e.refs.some((r) => r.pan === pan && Math.abs(r.d - d) < ENTRE_PIEDS_M),
+    (e) =>
+      files.includes(e.file) && !retires.some((r) => r.cle === e.cle) &&
+      e.refs.some((r) => r.pan === pan && Math.abs(r.d - d) < ENTRE_PIEDS_M),
   )
   if (!libre || !posable(implantation, pan, d) || (ancien && ancien.d === d)) return implantation
-  if (!ancien) return placerPied(retirerPied(implantation, pied), pan, d, habillages)
+  if (!ancien) return placerPied(retirerPied(implantation, pied, seul), pan, d, habillages, files)
 
   // Sur le même pan, les habillages qui aboutissaient à ce pied l'accompagnent.
   const points = [...implantation.points]
   const point = ancien.point
-  const liaisons = points[point].liaisons?.map((l) =>
-    l.cote === 'travers'
-      ? proche(l.d, ancien.d) ? { ...l, d, f: d } : l
-      : { ...l, d: proche(l.d, ancien.d) ? d : l.d, f: proche(l.f, ancien.d) ? d : l.f },
-  )
-  points[point] = { ...points[point], liaisons: liaisons?.filter((l) => l.cote === 'travers' || l.f > l.d + MEME_M) }
-  return placerPied(ecrirePieds({ ...implantation, points }, retires, null), pan, d, habillages)
-}
-
-/** Place une paire à chaque séparation de travée : une base que le client ajuste. */
-export function preplacer(implantation: Implantation): Implantation {
-  return segments(implantation).reduce((suite, s, pan) => {
-    let cumul = 0
-    const separations = [0, ...largeursTravees(s.longueur, implantation.largeurTravee).map((l) => (cumul += l))]
-    return separations.reduce((courante, d) => placerPied(courante, pan, Number(d.toFixed(3))), suite)
-  }, implantation)
-}
-
-/** Emplacement proposé pour un pied de plus : un bout libre, sinon le plus grand vide. */
-export function emplacementLibre(implantation: Implantation): { pan: number; d: number } | null {
-  const liste = emplacements(implantation)
-  const vides = segments(implantation).flatMap((s, pan) => {
-    const pris = liste.flatMap((e) => e.refs.filter((r) => r.pan === pan).map((r) => r.d))
-    const bouts = [0, Number(s.longueur.toFixed(3))].filter((d) => !pris.some((p) => proche(p, d)))
-    const jalons = [...new Set([0, ...pris, s.longueur])].sort((a, b) => a - b)
-    return [
-      ...bouts.map((d) => ({ pan, d, taille: Infinity })),
-      ...jalons.slice(1).map((fin, k) => ({ pan, d: accrocher(implantation, pan, (jalons[k] + fin) / 2), taille: fin - jalons[k] })),
-    ]
+  const liaisons = points[point].liaisons?.flatMap((l) => {
+    if (l.cote === 'travers') {
+      // Une liaison en travers suit la paire ; elle tombe quand un seul de ses pieds s'en va.
+      if (!proche(l.d, ancien.d)) return [l]
+      return files.length > 1 ? [{ ...l, d, f: d }] : []
+    }
+    if (!files.includes(l.cote)) return [l]
+    return [{ ...l, d: proche(l.d, ancien.d) ? d : l.d, f: proche(l.f, ancien.d) ? d : l.f }]
   })
-  const possibles = vides.filter(
-    (v) => v.taille > 2 * ENTRE_PIEDS_M && placerPied(implantation, v.pan, v.d) !== implantation,
-  )
-  return possibles.sort((a, b) => b.taille - a.taille)[0] ?? null
+  points[point] = { ...points[point], liaisons: liaisons?.filter((l) => l.cote === 'travers' || l.f > l.d + MEME_M) }
+  return placerPied(ecrirePieds({ ...implantation, points }, retires, null), pan, d, habillages, files)
 }
 
 export const toutRetirer = (implantation: Implantation): Implantation => ({

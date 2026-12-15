@@ -71,6 +71,8 @@ export interface Implantation {
   profondeur: number
   /** Gamme de la profondeur : ses valeurs normalisées, ou « autre » pour une valeur libre. */
   gamme?: Gamme
+  /** Réponse à « habiller les pieds ? » ; absente tant que le client n'a pas répondu. */
+  avecHabillagePieds?: boolean
   /** Le client a confirmé la profondeur : il peut alors placer les pieds. */
   profondeurValidee: boolean
   /** Version du format enregistré : 2 = hauteur et départ de toile proposés par défaut (10 m et 2 m). */
@@ -449,6 +451,7 @@ export function lireImplantation(): Implantation {
       profondeur,
       gamme: s.gamme === 'metrix' || s.gamme === 'layher' || s.gamme === 'autre' ? s.gamme : gammeDeLaProfondeur,
       profondeurValidee: s.profondeurValidee === true,
+      avecHabillagePieds: typeof s.avecHabillagePieds === 'boolean' ? s.avecHabillagePieds : undefined,
       version: VERSION_IMPLANTATION,
     }
   } catch {

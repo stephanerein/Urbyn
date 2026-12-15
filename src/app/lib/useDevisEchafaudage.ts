@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { fetchDevisEchafaudage, type DescriptionChiffrage, type DevisEchafaudage } from '../api/echafaudage'
 import { lireOptionsChiffrage, lireSelection, type OptionsChiffrage, type SelectionEchafaudage } from './echafaudage'
 import { implantationChiffrable, lireImplantation, toilesPourChiffrage } from './echafaudageModele'
-import { piedsPourDemande } from './echafaudagePieds'
+import { piedsAccessibles, piedsPourDemande } from './echafaudagePieds'
 
 /**
  * Saisie du client et devis calculé par le serveur pour son échafaudage.
@@ -13,7 +13,11 @@ export function useDevisEchafaudage({ sansPriseEnCharge = false } = {}) {
   const implantation = useMemo(lireImplantation, [])
   const toiles = useMemo(() => toilesPourChiffrage(implantation), [implantation])
   // Hors chiffrage : les pieds accompagnent la demande sans entrer dans les montants.
-  const pieds = useMemo(() => piedsPourDemande(implantation), [implantation])
+  // Sans habillage des pieds, ni leur position ni la profondeur ne sont demandées.
+  const pieds = useMemo(
+    () => (implantation.avecHabillagePieds === false ? null : piedsPourDemande(implantation)),
+    [implantation],
+  )
   const [selection, setSelection] = useState<SelectionEchafaudage>(lireSelection)
   const [options, setOptions] = useState<OptionsChiffrage>(lireOptionsChiffrage)
 
@@ -23,8 +27,8 @@ export function useDevisEchafaudage({ sansPriseEnCharge = false } = {}) {
       ? '/habillage-urbain/echafaudages/services'
       : !implantationChiffrable(implantation) || toiles.length === 0
         ? '/habillage-urbain/echafaudages/description'
-        : // Sous une toile haute, les pieds doivent être placés avant d'estimer.
-          pieds && (!implantation.profondeurValidee || pieds.positions.length === 0)
+        : // Sous une toile haute : répondre à la question des pieds et, si on les habille, les placer.
+          pieds && (!implantation.avecHabillagePieds || !implantation.profondeurValidee || pieds.positions.length === 0)
           ? '/habillage-urbain/echafaudages/pieds'
           : null
 
@@ -72,5 +76,7 @@ export function useDevisEchafaudage({ sansPriseEnCharge = false } = {}) {
     }
   }, [description])
 
-  return { retour, selection, setSelection, options, setOptions, description, pieds, devis, erreur, calcul }
+  const etapePieds = piedsAccessibles(implantation)
+
+  return { retour, selection, setSelection, options, setOptions, description, pieds, etapePieds, devis, erreur, calcul }
 }

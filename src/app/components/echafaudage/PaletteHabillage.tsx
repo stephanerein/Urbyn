@@ -3,6 +3,21 @@ import { GripVertical } from 'lucide-react';
 import { metres, type HabillagePieds } from '../../lib/echafaudageModele';
 import { HABILLAGES, libellePieds } from '../../lib/echafaudagePieds';
 import { SymbolePied } from './SymbolePied';
+import photoGainee from '../../../imports/echafaudage-pieds-toile-gainee.jpg';
+import photoChassis from '../../../imports/echafaudage-pieds-chassis-bois.jpg';
+
+const ILLUSTRATIONS: Record<HabillagePieds, { src: string; alt: string; legende: string }> = {
+  gainee: {
+    src: photoGainee,
+    alt: "Pieds d'échafaudage gainés d'une toile imprimée, avec un zoom sur les poteaux, la lisse et la diagonale",
+    legende: 'Poteaux, lisses et diagonale gainés et imprimés.',
+  },
+  chassis: {
+    src: photoChassis,
+    alt: "Pieds d'échafaudage sous arcades coffrés par des châssis bois, certains avec un visuel végétal imprimé",
+    legende: 'Pieds coffrés en châssis bois, bruts ou avec un visuel imprimé.',
+  },
+};
 
 /** En deçà, un appui qui bouge reste un clic. */
 const SEUIL_PX = 5;
@@ -86,53 +101,65 @@ export function PaletteHabillage({
     <>
       <div className="grid gap-4 sm:grid-cols-2">
         {HABILLAGES.map(({ id, titre }) => (
-          <button
-            key={id}
-            type="button"
-            aria-pressed={outil === id}
-            className={`flex touch-none select-none items-center gap-3 rounded-xl border-2 p-4 text-left cursor-grab active:cursor-grabbing ${
-              outil === id ? 'border-black bg-slate-50 shadow-md' : 'border-slate-200 hover:border-black'
-            }`}
-            onClick={() => {
-              if (ignorerClic.current) ignorerClic.current = false;
-              else onOutil(outil === id ? null : id);
-            }}
-            onPointerDown={(e) => {
-              if (e.button !== 0) return;
-              ignorerClic.current = false;
-              appui.current = { x: e.clientX, y: e.clientY, deplace: false };
-              e.currentTarget.setPointerCapture(e.pointerId);
-            }}
-            onPointerMove={(e) => {
-              const depart = appui.current;
-              if (!depart) return;
-              if (!depart.deplace && Math.hypot(e.clientX - depart.x, e.clientY - depart.y) < SEUIL_PX) return;
-              depart.deplace = true;
-              setGlisse({ habillage: id, x: e.clientX, y: e.clientY });
-              onSurvol(repereSous(e.clientX, e.clientY));
-            }}
-            onPointerUp={(e) => {
-              if (appui.current?.deplace) {
-                ignorerClic.current = true;
-                const cle = repereSous(e.clientX, e.clientY);
-                if (cle) onDeposer(cle, id);
-              }
-              terminer();
-            }}
-            onPointerCancel={terminer}
-          >
-            <GripVertical className="h-5 w-5 shrink-0 text-slate-400" aria-hidden="true" />
-            <svg width="22" height="22" className="shrink-0" aria-hidden="true">
-              <SymbolePied habillage={id} x={11} y={11} r={9} />
-            </svg>
-            <span className="text-base font-bold text-black">{titre}</span>
-            {nombres[id] > 0 && (
-              <span className="ml-auto text-right text-sm text-gray-600">
-                {libellePieds(nombres[id])}
-                {reliees[id] > 0 && <span className="block text-xs">{metres(Number(reliees[id].toFixed(2)))} reliés</span>}
-              </span>
-            )}
-          </button>
+          <div key={id} className="flex flex-col gap-2">
+            <button
+              type="button"
+              aria-pressed={outil === id}
+              className={`flex touch-none select-none items-center gap-3 rounded-xl border-2 p-4 text-left cursor-grab active:cursor-grabbing ${
+                outil === id ? 'border-black bg-slate-50 shadow-md' : 'border-slate-200 hover:border-black'
+              }`}
+              onClick={() => {
+                if (ignorerClic.current) ignorerClic.current = false;
+                else onOutil(outil === id ? null : id);
+              }}
+              onPointerDown={(e) => {
+                if (e.button !== 0) return;
+                ignorerClic.current = false;
+                appui.current = { x: e.clientX, y: e.clientY, deplace: false };
+                e.currentTarget.setPointerCapture(e.pointerId);
+              }}
+              onPointerMove={(e) => {
+                const depart = appui.current;
+                if (!depart) return;
+                if (!depart.deplace && Math.hypot(e.clientX - depart.x, e.clientY - depart.y) < SEUIL_PX) return;
+                depart.deplace = true;
+                setGlisse({ habillage: id, x: e.clientX, y: e.clientY });
+                onSurvol(repereSous(e.clientX, e.clientY));
+              }}
+              onPointerUp={(e) => {
+                if (appui.current?.deplace) {
+                  ignorerClic.current = true;
+                  const cle = repereSous(e.clientX, e.clientY);
+                  if (cle) onDeposer(cle, id);
+                }
+                terminer();
+              }}
+              onPointerCancel={terminer}
+            >
+              <GripVertical className="h-5 w-5 shrink-0 text-slate-400" aria-hidden="true" />
+              <svg width="22" height="22" className="shrink-0" aria-hidden="true">
+                <SymbolePied habillage={id} x={11} y={11} r={9} />
+              </svg>
+              <span className="text-base font-bold text-black">{titre}</span>
+              {nombres[id] > 0 && (
+                <span className="ml-auto text-right text-sm text-gray-600">
+                  {libellePieds(nombres[id])}
+                  {reliees[id] > 0 && <span className="block text-xs">{metres(Number(reliees[id].toFixed(2)))} reliés</span>}
+                </span>
+              )}
+            </button>
+            <figure>
+              <img
+                src={ILLUSTRATIONS[id].src}
+                alt={ILLUSTRATIONS[id].alt}
+                width={1465}
+                height={828}
+                loading="lazy"
+                className="h-auto w-full rounded-lg border border-slate-200"
+              />
+              <figcaption className="mt-1 text-xs text-gray-600">{ILLUSTRATIONS[id].legende}</figcaption>
+            </figure>
+          </div>
         ))}
       </div>
 

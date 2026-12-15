@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import {
   departsPan,
   enFace,
@@ -13,6 +13,7 @@ import {
 import {
   DEPART_PIEDS_M,
   HABILLAGES,
+  aSonVisAVis,
   accrocher,
   chemin,
   libelleEmplacement,
@@ -23,15 +24,15 @@ import {
 import { SymbolePied } from './SymbolePied';
 import { TraitLiaison } from './TraitLiaison';
 
-const MARGE_PX = 104;
+const MARGE_PX = 72;
 const MARGE_Y_PX = 56;
 /** Cote de profondeur : son retrait au-delà du pan 1, et la taille de son champ. */
 const COTE_RETRAIT_PX = 24;
-const CHAMP_LARGEUR_PX = 112;
-const CHAMP_HAUTEUR_PX = 66;
+const CHAMP_LARGEUR_PX = 84;
+const CHAMP_HAUTEUR_PX = 50;
 // Assez haut pour loger le choix de gamme, le curseur de profondeur et ses graduations.
-const HAUTEUR_MIN_PX = 360;
-const HAUTEUR_MAX_PX = 560;
+const HAUTEUR_MIN_PX = 320;
+const HAUTEUR_MAX_PX = 420;
 /** Hauteur disponible dans le cadre, bordures déduites. */
 const HAUTEUR_UTILE_PX = HAUTEUR_MAX_PX - 4;
 /** Écart minimal entre les deux files à l'écran, pour les viser sans se tromper. */
@@ -41,7 +42,8 @@ const PORTEE_PX = 14;
 /** Décalage de la toile vers la rue, au-delà de la file extérieure. */
 const TOILE_DECALAGE_PX = 5;
 
-type Position = { pan: number; d: number };
+type File = Emplacement['file'];
+type Position = { pan: number; d: number; file: File };
 
 /**
  * Échafaudage vu de dessus, à l'échelle pour que les pieds des deux files restent
@@ -55,6 +57,7 @@ export function PlanPieds({
   liste,
   intervalles,
   placement,
+  individuel,
   choisi,
   outil,
   cible,
@@ -73,6 +76,8 @@ export function PlanPieds({
   intervalles: Lien[];
   /** Faux tant que la profondeur n'est pas validée : on ne pose pas encore de pied. */
   placement: boolean;
+  /** Vrai : un clic pose un seul pied, du côté visé ; faux : la paire rue et bâtiment. */
+  individuel: boolean;
   /** Pied dont la distance est affichée sous le plan. */
   choisi: string | null;
   /** Habillage sélectionné : les clics habillent et réunissent. */
@@ -80,7 +85,7 @@ export function PlanPieds({
   /** Pied ou intervalle survolé pendant qu'on fait glisser un habillage. */
   cible: string | null;
   glisseHabillage: boolean;
-  onPlacer: (pan: number, d: number) => void;
+  onPlacer: (pan: number, d: number, file: File) => void;
   onChoisir: (emplacement: Emplacement) => void;
   onDeplacer: (emplacement: Emplacement, pan: number, d: number) => void;
   onRetirer: (emplacement: Emplacement) => void;
@@ -152,7 +157,7 @@ export function PlanPieds({
   const rayon = Math.min(8, Math.max(5, implantation.profondeur * echelle * 0.4));
 
   /** Points d'écran d'une paire de pieds à une position donnée. */
-  const paireEn = ({ pan, d }: Position) => {
+  const paireEn = ({ pan, d }: Pick<Position, 'pan' | 'd'>) => {
     const s = pans[pan];
     return {
       rue: entre(s.a, s.b, d / (s.longueur || 1)),
@@ -170,7 +175,7 @@ export function PlanPieds({
   const viser = (clientX: number, clientY: number, dessin: Element): Position | null => {
     const boite = dessin.getBoundingClientRect();
     const p = { x: clientX - boite.left, y: clientY - boite.top };
-    let meilleur: { pan: number; d: number; ecart: number } | null = null;
+    let meilleur: { pan: number; d: number; file: File; ecart: number } | null = null;
     pans.forEach((s, pan) => {
       const a = px(s.a);
       const b = px(s.b);
@@ -179,12 +184,46 @@ export function PlanPieds({
       const n = versRue(pan);
       const vers = -((p.x - a.x) * n.x + (p.y - a.y) * n.y);
       const ecart = Math.hypot(Math.max(0, -le, le - l), Math.max(0, -vers, vers - implantation.profondeur * echelle));
-      if (ecart <= PORTEE_PX && (!meilleur || ecart < meilleur.ecart)) meilleur = { pan, d: le / echelle, ecart };
+      const file: File = vers > (implantation.profondeur * echelle) / 2 ? 'batiment' : 'rue';
+      if (ecart <= PORTEE_PX && (!meilleur || ecart < meilleur.ecart)) meilleur = { pan, d: le / echelle, file, ecart };
     });
-    const trouve = meilleur as { pan: number; d: number } | null;
+    const trouve = meilleur as Position | null;
     if (!trouve) return null;
     const d = accrocher(implantation, trouve.pan, trouve.d);
-    return posable(implantation, trouve.pan, d) ? { pan: trouve.pan, d } : null;
+    return posable(implantation, trouve.pan, d) ? { pan: trouve.pan, d, file: trouve.file } : null;
+  };
+
+  /** Position suivante où un pied peut se poser, en avançant le long du linéaire. */
+  const avancer = ({ pan, d, file }: Position, pas: number): Position => {
+    let [p, x] = [pan, d];
+    for (let essai = 0; essai < 2000; essai++) {
+      x += pas;
+      if (x > pans[p].longueur + 1e-6) [p, x] = [p + 1, 0];
+      else if (x < -1e-6) [p, x] = [p - 1, pans[p - 1]?.longueur ?? 0];
+      if (p < 0 || p >= pans.length) break;
+      if (posable(implantation, p, x)) return { pan: p, d: Number(x.toFixed(2)), file };
+    }
+    return { pan, d, file };
+  };
+  /** Au clavier, sur le plan lui-même : les flèches déplacent le repère, Entrée pose le pied. */
+  const auClavier = (e: KeyboardEvent<SVGSVGElement>) => {
+    if (e.target !== e.currentTarget || !placement || outil) return;
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      if (survol) onPlacer(survol.pan, survol.d, survol.file);
+      return;
+    }
+    // Pied par pied, les flèches haut et bas changent de côté.
+    if (individuel && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+      e.preventDefault();
+      if (survol) setSurvol({ ...survol, file: survol.file === 'rue' ? 'batiment' : 'rue' });
+      return;
+    }
+    const sens = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
+    if (!sens) return;
+    e.preventDefault();
+    const depart: Position = survol ?? { pan: 0, d: 0, file: 'rue' };
+    setSurvol(!survol && posable(implantation, 0, 0) ? depart : avancer(depart, sens * (e.shiftKey ? 0.1 : 0.5)));
   };
 
   // Cote de la profondeur : lignes de rappel depuis les deux files, flèche entre
@@ -215,15 +254,22 @@ export function PlanPieds({
 
   const fantome = tire?.ou ?? (placement && !outil && !tire && !glisseHabillage ? survol : null);
 
-  /** Distance d'un pied depuis le début de son pan, écrite côté rue. */
+  /** Files occupées par le repère : une seule pied par pied, ou quand le pied tiré n'a pas de vis-à-vis. */
+  const filesFantome: File[] = tire
+    ? individuel || !aSonVisAVis(liste, tire.de) ? [tire.de.file] : ['rue', 'batiment']
+    : individuel && fantome ? [fantome.file] : ['rue', 'batiment'];
+
+  /** Distance d'un pied depuis le début de son pan, écrite à l'extérieur de sa file. */
   const cote = (position: Position, accent = false, ligne = 0) => {
-    const { rue } = paireEn(position);
-    const n = versRue(position.pan);
+    const paire = paireEn(position);
+    const rue = position.file === 'rue' ? paire.rue : paire.mur;
+    const sens = position.file === 'rue' ? 1 : -1;
+    const n = { x: versRue(position.pan).x * sens, y: versRue(position.pan).y * sens };
     const lateral = Math.abs(n.x) > 0.5;
     const retrait = rayon + (lateral ? 9 : 14 + ligne * 12);
     return (
       <text
-        key={`${position.pan}-${position.d}`}
+        key={`${position.file}-${position.pan}-${position.d}`}
         x={rue.x + n.x * retrait}
         y={rue.y + n.y * retrait}
         textAnchor={lateral ? (n.x > 0 ? 'start' : 'end') : 'middle'}
@@ -252,7 +298,12 @@ export function PlanPieds({
             height={hauteur}
             role="group"
             aria-label="Échafaudage vu de dessus : placez les pieds"
-            className={`block select-none ${fantome ? 'cursor-copy' : ''}`}
+            tabIndex={placement && !outil ? 0 : undefined}
+            onKeyDown={auClavier}
+            onBlur={(e) => {
+              if (e.target === e.currentTarget) setSurvol(null);
+            }}
+            className={`block select-none focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-pink-500 ${fantome ? 'cursor-copy' : ''}`}
             onPointerMove={(e) => {
               if (e.pointerType === 'mouse' && !appui.current) setSurvol(viser(e.clientX, e.clientY, e.currentTarget));
             }}
@@ -260,7 +311,7 @@ export function PlanPieds({
             onClick={(e) => {
               if (!placement || outil || (e.target as Element).closest('[role="button"]')) return;
               const position = viser(e.clientX, e.clientY, e.currentTarget);
-              if (position) onPlacer(position.pan, position.d);
+              if (position) onPlacer(position.pan, position.d, position.file);
             }}
           >
             {pans.map((s, pan) => {
@@ -346,27 +397,35 @@ export function PlanPieds({
             {pans.map((s, pan) => {
               const lateral = Math.abs(versRue(pan).x) > 0.5;
               const ecart = lateral ? 14 : 38;
-              const derniers = lateral ? [-Infinity] : [-Infinity, -Infinity];
-              return liste
-                .filter((e) => e.file === 'rue')
-                .flatMap((e) => e.refs.filter((r) => r.pan === pan).map((r) => r.d))
-                .sort((a, b) => a - b)
-                .map((d) => {
+              const distances = (file: File) =>
+                liste
+                  .filter((e) => e.file === file)
+                  .flatMap((e) => e.refs.filter((r) => r.pan === pan).map((r) => r.d))
+                  .sort((a, b) => a - b);
+              const rue = distances('rue');
+              // Côté bâtiment, seuls les pieds sans vis-à-vis ont besoin de leur propre distance.
+              const seuls = distances('batiment').filter((d) => !rue.some((r) => Math.abs(r - d) < 0.05));
+              return ([['rue', rue], ['batiment', seuls]] as const).flatMap(([file, valeurs]) => {
+                const derniers = lateral ? [-Infinity] : [-Infinity, -Infinity];
+                return valeurs.map((d) => {
                   const ligne = derniers.findIndex((dernier) => (d - dernier) * echelle >= ecart);
                   if (d < 0.01 || ligne < 0) return null;
                   derniers[ligne] = d;
-                  return cote({ pan, d }, false, ligne);
+                  return cote({ pan, d, file }, false, ligne);
                 });
+              });
             })}
 
             {fantome && (
               <g pointerEvents="none" opacity={0.55}>
-                {Object.values(paireEn(fantome)).map((p, i) => (
-                  <rect key={i} x={p.x - rayon} y={p.y - rayon} width={rayon * 2} height={rayon * 2} rx={2} fill="#db2777" />
-                ))}
+                {filesFantome.map((file) => {
+                  const paire = paireEn(fantome);
+                  const p = file === 'rue' ? paire.rue : paire.mur;
+                  return <rect key={file} x={p.x - rayon} y={p.y - rayon} width={rayon * 2} height={rayon * 2} rx={2} fill="#db2777" />;
+                })}
               </g>
             )}
-            {fantome && cote(fantome, true)}
+            {fantome && cote({ ...fantome, file: filesFantome.includes('rue') ? 'rue' : 'batiment' }, true)}
 
             {tire && !tire.ou && outil && (
               <line
